@@ -27,6 +27,34 @@ class DashboardScreen extends StatelessWidget {
         _Header(state: state),
         const SizedBox(height: 16),
         _DeviceCard(state: state),
+        if (state.pendingShiftMismatch) ...[
+          const SizedBox(height: 8),
+          PgPanel(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  color: PG.dangerText,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'A queued button press belongs to a different shift. It '
+                    'was not counted and remains pending on the device.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: PG.body,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         _PassengerCard(state: state),
         const SizedBox(height: 12),

@@ -82,6 +82,7 @@ class SimulatedButtonService implements PassengerButtonService {
 
   /// Ids the app has acknowledged. Useful for checking behavior in tests.
   final Set<String> acknowledged = {};
+  final List<({bool active, int shiftId})> synchronizedShifts = [];
 
   @override
   Stream<ButtonEvent> get events => _events.stream;
@@ -140,7 +141,9 @@ class SimulatedButtonService implements PassengerButtonService {
   @override
   Future<void> connectTo(String deviceId) async => connect();
   @override
-  Future<void> syncShift({required bool active, required int shiftId}) async {}
+  Future<void> syncShift({required bool active, required int shiftId}) async {
+    synchronizedShifts.add((active: active, shiftId: shiftId));
+  }
 
   /// Demo helper: the link drops, then comes back after a few seconds.
   void dropConnection({Duration comeBackAfter = const Duration(seconds: 4)}) {

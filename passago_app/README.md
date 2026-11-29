@@ -101,25 +101,10 @@ assets/
 Put the logo PNGs in `assets/branding/` with the file names listed in its
 README. Until they are there, the app shows a plain text placeholder.
 
-For the home-screen app icon, add `assets/app_icon/app_icon.png` and
-`assets/app_icon/app_icon_foreground.png` (sizes in its README), then:
-
-```
-dart pub add --dev flutter_launcher_icons
-```
-
-Add this block to the end of `pubspec.yaml`:
-
-```
-flutter_launcher_icons:
-  android: true
-  ios: false
-  image_path: "assets/app_icon/app_icon.png"
-  adaptive_icon_background: "#410332"
-  adaptive_icon_foreground: "assets/app_icon/app_icon_foreground.png"
-```
-
-Then run `dart run flutter_launcher_icons` and rebuild the app.
+The Android launcher icon is generated from the source PNGs in
+`assets/app_icon/` using the `flutter_launcher_icons` configuration in
+`pubspec.yaml`. After replacing the artwork, regenerate the launcher assets
+with `dart run flutter_launcher_icons`, then rebuild the app.
 
 ## What is simulated / still to build
 

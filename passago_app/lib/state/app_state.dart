@@ -46,7 +46,7 @@ class AppState extends ChangeNotifier {
         _now = clock ?? DateTime.now {
     _trips = MockData.history(_now());
     _eventSub = _button.events.listen(_onButtonEvent);
-    _connectionSub = _button.connection.listen((_) => notifyListeners());
+    _connectionSub = _button.connection.listen(_onButtonConnectionChanged);
   }
 
   final PassengerButtonService _button;
@@ -370,6 +370,16 @@ class AppState extends ChangeNotifier {
   ButtonConnection get connection => _button.currentConnection;
   int? get batteryPercent => _button.batteryPercent;
   bool get lowBattery => batteryPercent != null && batteryPercent! < 20;
+
+  void _onButtonConnectionChanged(ButtonConnection connection) {
+    if (connection == ButtonConnection.connected) {
+      unawaited(_button.syncShift(
+        active: shiftActive,
+        shiftId: _activeShiftId ?? 0,
+      ));
+    }
+    notifyListeners();
+  }
 
   /// The explanation screens are shown once per session, before the system
   /// permission request (added with the real Bluetooth and camera code).

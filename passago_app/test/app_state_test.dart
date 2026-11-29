@@ -220,6 +220,48 @@ void main() {
       expect(button.acknowledged, contains('sim-1'));
     });
 
+    test('syncs an active shift when the button connects afterward', () async {
+      await button.disconnect();
+      state.startShift(Shift.am, 10);
+      final shiftId = state.activeShiftId!;
+
+      await button.connect();
+      await settle();
+
+      expect(button.synchronizedShifts.last, (active: true, shiftId: shiftId));
+    });
+
+    test('syncs an active shift started after the button connects', () async {
+      state.startShift(Shift.am, 10);
+
+      expect(
+        button.synchronizedShifts.last,
+        (active: true, shiftId: state.activeShiftId!),
+      );
+    });
+
+    test('syncs inactive state when the button connects without a shift',
+        () async {
+      await button.disconnect();
+      await button.connect();
+      await settle();
+
+      expect(button.synchronizedShifts.last, (active: false, shiftId: 0));
+    });
+
+    test('syncs an active shift again after reconnecting', () async {
+      state.startShift(Shift.am, 10);
+      final shiftId = state.activeShiftId!;
+      final reconnected = button.connection
+          .firstWhere((connection) => connection == ButtonConnection.connected);
+
+      button.dropConnection(comeBackAfter: Duration.zero);
+      await reconnected;
+      await settle();
+
+      expect(button.synchronizedShifts.last, (active: true, shiftId: shiftId));
+    });
+
     test('a re-sent press is acknowledged again but counted once', () async {
       state.startShift(Shift.am, 10);
       button.press();

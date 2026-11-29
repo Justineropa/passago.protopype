@@ -6,8 +6,7 @@ version: 0.2.0+2
 environment:
   sdk: ">=3.3.0 <4.0.0"
 
-# No third-party packages yet on purpose. The camera/QR scanner and Bluetooth
-# packages are added in the next phases, see README.md.
+# Runtime dependencies for BLE, permissions, and local event persistence.
 dependencies:
   flutter:
     sdk: flutter
@@ -19,8 +18,16 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
   assets:
     - assets/branding/
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/app_icon/app_icon.png"
+  adaptive_icon_background: "#410332"
+  adaptive_icon_foreground: "assets/app_icon/app_icon_foreground.png"

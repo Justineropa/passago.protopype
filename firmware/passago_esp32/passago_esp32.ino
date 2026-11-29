@@ -1,12 +1,14 @@
 #include <Arduino.h>
-#include <BLE.h>
+#include <NimBLEDevice.h>
 #include <Preferences.h>
 #include <LittleFS.h>
 #include <Wire.h>
 #include <esp_mac.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include <string.h>
 
+// BLE backend: NimBLE-Arduino 2.6.0 (installed separately from ESP32 Core).
 // Pinout is initially preserved exactly as in the prototype.
 // Before final wiring, verify GPIO8/GPIO9 and GPIO4 against the exact
 // ESP32-C3 board schematic and avoid boot-strapping/onboard-device pins.
@@ -20,10 +22,10 @@ static const uint8_t MSG_SHIFT_SYNC = 0x02;
 static const uint8_t MSG_ACK = 0x03;
 static const uint8_t MSG_STATUS = 0x04;
 
-static const BLEUUID SERVICE_UUID("7b2e0001-6d3a-4f8c-9a21-5c8d7e4b1000");
-static const BLEUUID STATUS_UUID("7b2e0002-6d3a-4f8c-9a21-5c8d7e4b1000");
-static const BLEUUID EVENTS_UUID("7b2e0003-6d3a-4f8c-9a21-5c8d7e4b1000");
-static const BLEUUID COMMANDS_UUID("7b2e0004-6d3a-4f8c-9a21-5c8d7e4b1000");
+static const char *SERVICE_UUID = "7b2e0001-6d3a-4f8c-9a21-5c8d7e4b1000";
+static const char *STATUS_UUID = "7b2e0002-6d3a-4f8c-9a21-5c8d7e4b1000";
+static const char *EVENTS_UUID = "7b2e0003-6d3a-4f8c-9a21-5c8d7e4b1000";
+static const char *COMMANDS_UUID = "7b2e0004-6d3a-4f8c-9a21-5c8d7e4b1000";
 
 static const size_t EVENT_PACKET_SIZE = 18;
 static const size_t QUEUE_RECORD_SIZE = 20;
@@ -38,10 +40,13 @@ struct PendingEvent {
 
 Preferences preferences;
 Adafruit_SSD1306 display(128, 64, &Wire, -1);
-BLECharacteristic statusCharacteristic;
-BLECharacteristic eventsCharacteristic;
-BLECharacteristic commandsCharacteristic;
-BLEServer server;
+NimBLECharacteristic *statusCharacteristic = nullptr;
+NimBLECharacteristic *eventsCharacteristic = nullptr;
+NimBLECharacteristic *commandsCharacteristic = nullptr;
+NimBLEServer *server = nullptr;
+volatile bool statusSubscribed = false;
+volatile bool eventsSubscribed = false;
+volatile bool eventsSubscriptionPending = false;
 bool displayAvailable = false;
 
 uint32_t deviceId = 0;
@@ -62,6 +67,15 @@ uint8_t commandCount = 0;
 volatile bool commandOverflow = false;
 PendingEvent queue[QUEUE_CAPACITY];
 size_t queueCount = 0;
+static const uint32_t DISPLAY_FRAME_INTERVAL_MS = 300;
+char displayTitle[24] = "BOOTING";
+char displayDetail[24] = "";
+uint32_t lastDisplayFrameMs = 0;
+uint8_t displayAnimationFrame = 0;
+char serialLine[24];
+size_t serialLineLength = 0;
+bool serialLineOverflow = false;
+bool clearQueueConfirmationPending = false;
 
 void putUint32(uint8_t *out, size_t offset, uint32_t value) {
   out[offset] = value & 0xff;
@@ -92,32 +106,112 @@ bool appendQueueRecord(const PendingEvent &event);
 bool rewriteQueueWithout(size_t index);
 void putUint16(uint8_t *out, size_t offset, uint16_t value);
 
-void drawState(const char *line1, const char *line2 = nullptr) {
+void drawCenteredText(const char *text, int y, uint8_t size) {
+  display.setTextSize(size);
+  const int width = strlen(text) * 6 * size;
+  const int x = (128 - width) / 2;
+  display.setCursor(x < 0 ? 0 : x, y);
+  display.print(text);
+}
+
+void drawProgressDots(int y) {
+  for (uint8_t i = 0; i < 3; ++i) {
+    const int x = 56 + i * 8;
+    if (i == displayAnimationFrame) display.fillCircle(x, y, 2, SSD1306_WHITE);
+    else display.drawCircle(x, y, 2, SSD1306_WHITE);
+  }
+}
+
+void renderDisplay() {
   if (!displayAvailable) return;
+
   display.clearDisplay();
   display.setTextColor(SSD1306_WHITE);
   display.setTextSize(1);
-  display.setCursor(0, 0);
-  display.println("PassaGo");
-  display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
-  display.setTextSize(line2 ? 1 : 2);
-  display.setCursor(0, 20);
-  display.println(line1);
-  if (line2) {
-    display.setCursor(0, 36);
-    display.println(line2);
+  display.setCursor(4, 2);
+  display.print("PASSAGO");
+  display.setCursor(78, 2);
+  display.print(connected ? "APP LINK" : "APP OFF");
+  display.drawLine(0, 12, 127, 12, SSD1306_WHITE);
+
+  if (strcmp(displayTitle, "READY") == 0) {
+    drawCenteredText("READY", 23, 2);
+    drawProgressDots(43);
+  } else if (strcmp(displayTitle, "NO ACTIVE SHIFT") == 0) {
+    drawCenteredText("NO ACTIVE", 18, 2);
+    drawCenteredText("SHIFT", 35, 2);
+  } else if (strcmp(displayTitle, "WAITING FOR APP") == 0) {
+    drawCenteredText("WAITING FOR APP", 24, 1);
+    drawProgressDots(42);
+  } else if (strcmp(displayTitle, "SENDING") == 0) {
+    drawCenteredText("SENDING", 23, 2);
+    drawProgressDots(43);
+  } else if (strcmp(displayTitle, "REGISTERED!") == 0) {
+    drawCenteredText("REGISTERED", 19, 1);
+    display.drawCircle(64, 39, 9, SSD1306_WHITE);
+    display.drawLine(59, 39, 63, 43, SSD1306_WHITE);
+    display.drawLine(63, 43, 70, 34, SSD1306_WHITE);
+  } else if (strcmp(displayTitle, "STORAGE ERROR") == 0) {
+    if (displayDetail[0] != '\0') {
+      drawCenteredText("STORAGE ERROR", 23, 1);
+      drawCenteredText(displayDetail, 37, 1);
+    } else {
+      drawCenteredText("STORAGE", 17, 2);
+      drawCenteredText("ERROR", 34, 2);
+    }
+  } else if (strcmp(displayTitle, "BLE ERROR") == 0) {
+    drawCenteredText("BLE ERROR", 25, 2);
+  } else {
+    const uint8_t size = strlen(displayTitle) <= 10 ? 2 : 1;
+    drawCenteredText(displayTitle, 24, size);
+    if (displayDetail[0] != '\0') drawCenteredText(displayDetail, 40, 1);
   }
+
+  display.drawLine(0, 52, 127, 52, SSD1306_WHITE);
   display.setTextSize(1);
-  display.setCursor(0, 54);
-  display.printf("Pax pending: %u", (unsigned)queueCount);
+  display.setCursor(4, 55);
+  display.print("PAX PENDING");
+  display.setCursor(100, 55);
+  display.printf("%03u", (unsigned)queueCount);
   display.display();
+  lastDisplayFrameMs = millis();
+}
+
+void drawState(const char *line1, const char *line2 = nullptr) {
+  if (!displayAvailable) return;
+  snprintf(displayTitle, sizeof(displayTitle), "%s", line1);
+  snprintf(displayDetail, sizeof(displayDetail), "%s", line2 ? line2 : "");
+  displayAnimationFrame = 0;
+  renderDisplay();
+}
+
+void drawCurrentState() {
+  if (queueCount > 0) {
+    drawState(connected ? "SENDING" : "WAITING FOR APP");
+  } else {
+    drawState(activeShift ? "READY" : "NO ACTIVE SHIFT");
+  }
+}
+
+void updateDisplayAnimation() {
+  const bool animated =
+      strcmp(displayTitle, "READY") == 0 ||
+      strcmp(displayTitle, "WAITING FOR APP") == 0 ||
+      strcmp(displayTitle, "SENDING") == 0 ||
+      strcmp(displayTitle, "REGISTERED!") == 0;
+  if (!displayAvailable || !animated ||
+      millis() - lastDisplayFrameMs < DISPLAY_FRAME_INTERVAL_MS) {
+    return;
+  }
+  displayAnimationFrame = (displayAnimationFrame + 1) % 3;
+  renderDisplay();
 }
 
 void publishStatus() {
   uint8_t packet[5] = {PROTOCOL_VERSION, MSG_STATUS, 255, 0, 0};
   putUint16(packet, 3, (uint16_t)queueCount);
-  statusCharacteristic.setValue(packet, sizeof(packet));
-  if (statusCharacteristic.getSubscribedCount() > 0) statusCharacteristic.notify();
+  statusCharacteristic->setValue(packet, sizeof(packet));
+  if (statusSubscribed) statusCharacteristic->notify();
 }
 
 void putUint16(uint8_t *out, size_t offset, uint16_t value) {
@@ -132,9 +226,9 @@ void notifyEvent(const PendingEvent &event) {
   putUint32(packet, 2, event.deviceId);
   putUint32(packet, 6, event.sequence);
   putUint64(packet, 10, event.shiftId);
-  eventsCharacteristic.setValue(packet, sizeof(packet));
-  if (eventsCharacteristic.getSubscribedCount() > 0) {
-    eventsCharacteristic.notify();
+  eventsCharacteristic->setValue(packet, sizeof(packet));
+  if (eventsSubscribed) {
+    eventsCharacteristic->notify();
   }
 }
 
@@ -207,19 +301,125 @@ bool rewriteQueueWithout(size_t index) {
   return true;
 }
 
-void onClientConnect(BLEServer bleServer, const BLEConnInfo &conn) {
-  portENTER_CRITICAL(&callbackMux);
-  connected = true;
-  connectedEventPending = true;
-  portEXIT_CRITICAL(&callbackMux);
+void clearPendingQueue() {
+  if (connected) {
+    Serial.println("Queue reset cancelled: disconnect the app first.");
+    return;
+  }
+  if (LittleFS.exists("/queue.bin") && !LittleFS.remove("/queue.bin")) {
+    Serial.println("Queue reset failed: could not remove /queue.bin.");
+    drawState("STORAGE ERROR", "CLEAR FAILED");
+    return;
+  }
+  queueCount = 0;
+  lastAckDisplayed = false;
+  Serial.println("Pending passenger queue cleared; device settings preserved.");
+  publishStatus();
+  drawCurrentState();
 }
 
-void onClientDisconnect(BLEServer bleServer, const BLEConnInfo &conn, uint8_t reason) {
-  portENTER_CRITICAL(&callbackMux);
-  connected = false;
-  disconnectedEventPending = true;
-  portEXIT_CRITICAL(&callbackMux);
+void processSerialInput() {
+  while (Serial.available() > 0) {
+    const int value = Serial.read();
+    if (value < 0) return;
+    const char character = (char)value;
+    if (character == '\r' || character == '\n') {
+      if (serialLineLength == 0 && !serialLineOverflow) continue;
+      serialLine[serialLineLength] = '\0';
+      if (serialLineOverflow) {
+        Serial.println("Serial command too long.");
+      } else if (clearQueueConfirmationPending) {
+        clearQueueConfirmationPending = false;
+        if (strcmp(serialLine, "YES") == 0) clearPendingQueue();
+        else Serial.println("Queue reset cancelled.");
+      } else if (strcmp(serialLine, "CLEAR PAX") == 0) {
+        if (connected) {
+          Serial.println("Disconnect the app before resetting the queue.");
+        } else {
+          clearQueueConfirmationPending = true;
+          Serial.printf("Clear %u pending passenger event(s)? Type YES to confirm.\n",
+                        (unsigned)queueCount);
+        }
+      } else {
+        Serial.println("Unknown command. Type CLEAR PAX to reset the queue.");
+      }
+      serialLineLength = 0;
+      serialLineOverflow = false;
+      continue;
+    }
+    if (!serialLineOverflow) {
+      if (serialLineLength < sizeof(serialLine) - 1) {
+        serialLine[serialLineLength++] = character;
+      } else {
+        serialLineOverflow = true;
+      }
+    }
+  }
 }
+
+class PassaGoServerCallbacks : public NimBLEServerCallbacks {
+  void onConnect(NimBLEServer *bleServer, NimBLEConnInfo &connInfo) override {
+    portENTER_CRITICAL(&callbackMux);
+    connected = true;
+    connectedEventPending = true;
+    portEXIT_CRITICAL(&callbackMux);
+  }
+
+  void onDisconnect(NimBLEServer *bleServer, NimBLEConnInfo &connInfo,
+                    int reason) override {
+    portENTER_CRITICAL(&callbackMux);
+    connected = false;
+    disconnectedEventPending = true;
+    statusSubscribed = false;
+    eventsSubscribed = false;
+    eventsSubscriptionPending = false;
+    portEXIT_CRITICAL(&callbackMux);
+  }
+};
+
+class PassaGoSubscriptionCallbacks : public NimBLECharacteristicCallbacks {
+ public:
+  explicit PassaGoSubscriptionCallbacks(
+      volatile bool *subscribed, volatile bool *replayPending = nullptr)
+      : subscribed_(subscribed), replayPending_(replayPending) {}
+
+ private:
+  volatile bool *subscribed_;
+  volatile bool *replayPending_;
+
+  void onSubscribe(NimBLECharacteristic *characteristic,
+                   NimBLEConnInfo &connInfo, uint16_t subValue) override {
+    portENTER_CRITICAL(&callbackMux);
+    *subscribed_ = (subValue & 0x01) != 0;
+    if (*subscribed_ && replayPending_) *replayPending_ = true;
+    portEXIT_CRITICAL(&callbackMux);
+  }
+};
+
+class PassaGoCommandCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic *characteristic,
+               NimBLEConnInfo &connInfo) override {
+    const NimBLEAttValue &value = characteristic->getValue();
+    if (value.size() != 11 || value.data()[0] != PROTOCOL_VERSION) return;
+    if (value.data()[1] != MSG_SHIFT_SYNC && value.data()[1] != MSG_ACK) return;
+
+    portENTER_CRITICAL(&callbackMux);
+    if (commandCount == COMMAND_QUEUE_CAPACITY) {
+      commandOverflow = true;
+    } else {
+      memcpy(pendingCommands[commandTail], value.data(), 11);
+      commandTail = (commandTail + 1) % COMMAND_QUEUE_CAPACITY;
+      commandCount++;
+    }
+    portEXIT_CRITICAL(&callbackMux);
+  }
+};
+
+PassaGoServerCallbacks serverCallbacks;
+PassaGoSubscriptionCallbacks statusSubscriptionCallbacks(&statusSubscribed);
+PassaGoSubscriptionCallbacks eventsSubscriptionCallbacks(
+    &eventsSubscribed, &eventsSubscriptionPending);
+PassaGoCommandCallbacks commandCallbacks;
 
 void setup() {
   Serial.begin(115200);
@@ -252,87 +452,72 @@ void setup() {
   activeShift = preferences.getBool("shift_active", false);
 
   loadQueue();
+  if (queueCount > 0) {
+    Serial.printf("Pax pending: %u. Send CLEAR PAX, then YES, to reset the queue.\n",
+                  (unsigned)queueCount);
+  }
   if (queueCount >= QUEUE_CAPACITY) drawState("STORAGE ERROR", "QUEUE FULL");
 
-  BTStatus initStatus = BLE.begin("PassaGo button");
-  if (!initStatus) {
-    Serial.printf("BLE initialization failed: %s\n", initStatus.toString());
+  if (!NimBLEDevice::init("PassaGo button")) {
+    Serial.println("NimBLE initialization failed");
     drawState("BLE ERROR");
     while (true) delay(1000);
   }
-  server = BLE.createServer();
+  server = NimBLEDevice::createServer();
   if (!server) {
-    Serial.println("BLE server creation failed");
+    Serial.println("NimBLE server creation failed");
     drawState("BLE ERROR");
     while (true) delay(1000);
   }
-  server.onConnect(onClientConnect);
-  server.onDisconnect(onClientDisconnect);
+  server->setCallbacks(&serverCallbacks);
+  server->advertiseOnDisconnect(false);
 
-  BLEService service = server.createService(SERVICE_UUID);
+  NimBLEService *service = server->createService(SERVICE_UUID);
   if (!service) {
-    Serial.println("BLE service creation failed");
+    Serial.println("NimBLE service creation failed");
     drawState("BLE ERROR");
     while (true) delay(1000);
   }
-  statusCharacteristic = service.createCharacteristic(
-    STATUS_UUID, BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadOpen);
-  eventsCharacteristic = service.createCharacteristic(
-    EVENTS_UUID, BLEProperty::Notify, BLEPermission::ReadOpen);
-  commandsCharacteristic = service.createCharacteristic(
-    COMMANDS_UUID, BLEProperty::Write, BLEPermission::WriteOpen);
+  statusCharacteristic = service->createCharacteristic(
+      STATUS_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY, 5);
+  eventsCharacteristic = service->createCharacteristic(
+      EVENTS_UUID, NIMBLE_PROPERTY::NOTIFY, EVENT_PACKET_SIZE);
+  commandsCharacteristic = service->createCharacteristic(
+      COMMANDS_UUID, NIMBLE_PROPERTY::WRITE, 11);
   if (!statusCharacteristic || !eventsCharacteristic || !commandsCharacteristic) {
-    Serial.println("BLE characteristic creation failed");
+    Serial.println("NimBLE characteristic creation failed");
+    drawState("BLE ERROR");
+    while (true) delay(1000);
+  }
+  statusCharacteristic->setCallbacks(&statusSubscriptionCallbacks);
+  eventsCharacteristic->setCallbacks(&eventsSubscriptionCallbacks);
+  commandsCharacteristic->setCallbacks(&commandCallbacks);
+
+  if (!server->start()) {
+    Serial.println("NimBLE GATT server start failed");
     drawState("BLE ERROR");
     while (true) delay(1000);
   }
 
-  commandsCharacteristic.onWrite([](BLECharacteristic characteristic, const BLEConnInfo &conn) {
-    size_t valueLength = 0;
-    const uint8_t *value = characteristic.getValue(&valueLength);
-    if (valueLength != 11 || value[0] != PROTOCOL_VERSION) return;
-    if (value[1] != MSG_SHIFT_SYNC && value[1] != MSG_ACK) return;
-    portENTER_CRITICAL(&callbackMux);
-    if (commandCount == COMMAND_QUEUE_CAPACITY) {
-      commandOverflow = true;
-    } else {
-      memcpy(pendingCommands[commandTail], value, 11);
-      commandTail = (commandTail + 1) % COMMAND_QUEUE_CAPACITY;
-      commandCount++;
-    }
-    portEXIT_CRITICAL(&callbackMux);
-  });
-
-  BTStatus serverStatus = server.start();
-  if (!serverStatus) {
-    Serial.printf("BLE GATT server start failed: %s\n", serverStatus.toString());
+  NimBLEAdvertising *advertising = NimBLEDevice::getAdvertising();
+  if (!advertising ||
+      !advertising->setName("PassaGo button") ||
+      !advertising->addServiceUUID(SERVICE_UUID)) {
+    Serial.println("NimBLE advertising configuration failed");
     drawState("BLE ERROR");
     while (true) delay(1000);
   }
-  BLEAdvertising advertising = BLE.getAdvertising();
-  advertising.setType(BLEAdvType::ConnectableScannable);
-  advertising.setScanResponse(true);
-  BLEAdvertisementData advertisingData;
-  advertisingData.setFlags(BLEAdvFlag::GeneralDisc | BLEAdvFlag::BrEdrNotSupported);
-  advertisingData.setName("PassaGo button");
-  advertising.setAdvertisementData(advertisingData);
-  BLEAdvertisementData scanResponseData;
-  scanResponseData.addServiceUUID(SERVICE_UUID);
-  advertising.setScanResponseData(scanResponseData);
-  BTStatus advertisingStatus = advertising.start();
-  if (!advertisingStatus) {
-    Serial.printf("BLE advertising start failed: %s\n", advertisingStatus.toString());
+  advertising->enableScanResponse(true);
+  if (!advertising->start()) {
+    Serial.println("NimBLE advertising start failed");
     drawState("BLE ERROR");
     while (true) delay(1000);
   }
-  Serial.println("PassaGo BLE GATT server ready and advertising");
-  Serial.printf("BLE device name: PassaGo button; service UUID: %s\n",
-                SERVICE_UUID.toString().c_str());
+  Serial.println("PassaGo NimBLE GATT server ready and advertising");
+  Serial.printf("BLE device name: PassaGo button; service UUID: %s\n", SERVICE_UUID);
 
   publishStatus();
-  if (!activeShift) drawState("NO ACTIVE SHIFT");
-  else if (queueCount > 0) drawState("WAITING FOR APP");
-  else drawState("READY");
+  drawCurrentState();
 }
 
 void loop() {
@@ -341,16 +526,21 @@ void loop() {
   static uint32_t lastRetransmitMs = 0;
   static uint32_t registeredUntilMs = 0;
 
+  processSerialInput();
+
   bool wasConnected = false;
   bool wasDisconnected = false;
+  bool replayEvents = false;
   bool queueCommand = false;
   bool overflowed = false;
   uint8_t command[11];
   portENTER_CRITICAL(&callbackMux);
   wasConnected = connectedEventPending;
   wasDisconnected = disconnectedEventPending;
+  replayEvents = eventsSubscriptionPending;
   connectedEventPending = false;
   disconnectedEventPending = false;
+  eventsSubscriptionPending = false;
   if (commandCount > 0) {
     memcpy(command, pendingCommands[commandHead], sizeof(command));
     commandHead = (commandHead + 1) % COMMAND_QUEUE_CAPACITY;
@@ -363,21 +553,27 @@ void loop() {
 
   if (wasDisconnected) {
     Serial.println("BLE client disconnected; restarting advertising");
-    BTStatus restartStatus = server.startAdvertising();
-    if (!restartStatus) {
-      Serial.printf("BLE advertising restart failed: %s\n", restartStatus.toString());
+    NimBLEAdvertising *advertising = NimBLEDevice::getAdvertising();
+    if (!advertising || !advertising->start()) {
+      Serial.println("NimBLE advertising restart failed");
     }
-    drawState(queueCount > 0 ? "WAITING FOR APP" : "READY");
+    drawCurrentState();
   }
   if (wasConnected) {
     Serial.println("BLE client connected");
-    drawState(activeShift ? "READY" : "NO ACTIVE SHIFT");
+    drawCurrentState();
     if (queueCount > 0) {
       for (size_t i = 0; i < queueCount; ++i) notifyEvent(queue[i]);
     }
     publishStatus();
   }
   if (overflowed) Serial.println("BLE command queue full; command was not accepted");
+  if (replayEvents && eventsSubscribed) {
+    Serial.printf("BLE event notifications enabled; replaying %u pending event(s)\n",
+                  (unsigned)queueCount);
+    for (size_t i = 0; i < queueCount; ++i) notifyEvent(queue[i]);
+    lastRetransmitMs = millis();
+  }
 
   if (queueCommand) {
     if (command[1] == MSG_SHIFT_SYNC && command[2] <= 1) {
@@ -385,7 +581,7 @@ void loop() {
       synchronizedShiftId = getUint64(command, 3);
       preferences.putBool("shift_active", activeShift);
       preferences.putULong64("shift_id", synchronizedShiftId);
-      drawState(activeShift ? "READY" : "NO ACTIVE SHIFT");
+      drawCurrentState();
       publishStatus();
     } else if (command[1] == MSG_ACK) {
       uint32_t ackDevice = getUint32(command, 2);
@@ -397,6 +593,7 @@ void loop() {
               (result == 0x00 || result == 0x01)) {
             if (rewriteQueueWithout(i)) {
               lastAckDisplayed = true;
+              registeredUntilMs = millis() + 1500;
               lastRegisteredSequence = ackSequence;
               drawState("REGISTERED!");
               publishStatus();
@@ -436,6 +633,10 @@ void loop() {
     preferences.putUInt("next_sequence", nextSequence);
     drawState(connected ? "SENDING" : "WAITING FOR APP");
     publishStatus();
+    if (connected) {
+      notifyEvent(event);
+      lastRetransmitMs = now;
+    }
   }
 
   if (connected && queueCount > 0 && now - lastRetransmitMs >= 2000) {
@@ -443,12 +644,11 @@ void loop() {
     notifyEvent(queue[0]);
   }
 
-  if (lastAckDisplayed && now > registeredUntilMs) {
-    registeredUntilMs = now + 1500;
-  }
-  if (lastAckDisplayed && now - lastDebounceMs > 1500) {
+  if (lastAckDisplayed && (int32_t)(now - registeredUntilMs) >= 0) {
     lastAckDisplayed = false;
-    drawState(queueCount > 0 ? "SENDING" : (activeShift ? "READY" : "NO ACTIVE SHIFT"));
+    registeredUntilMs = 0;
+    drawCurrentState();
   }
+  updateDisplayAnimation();
   delay(5);
 }

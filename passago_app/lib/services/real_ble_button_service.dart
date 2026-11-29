@@ -212,32 +212,38 @@ class RealBleButtonService implements PassengerButtonService {
     _commandCharacteristic = null;
     final services = await device.discoverServices();
     var foundService = false;
+    BluetoothCharacteristic? eventCharacteristic;
+    BluetoothCharacteristic? statusCharacteristic;
     for (final service in services) {
       if (service.uuid.toString().toLowerCase() != serviceUuid) continue;
       foundService = true;
       for (final characteristic in service.characteristics) {
         final uuid = characteristic.uuid.toString().toLowerCase();
         if (uuid == eventsUuid) {
-          await characteristic.setNotifyValue(true);
-          _gattSubscriptions.add(
-            characteristic.onValueReceived.listen(_handleEventPacket),
-          );
+          eventCharacteristic = characteristic;
         } else if (uuid == statusUuid) {
-          await characteristic.setNotifyValue(true);
-          _gattSubscriptions.add(
-            characteristic.onValueReceived.listen(_handleStatusPacket),
-          );
+          statusCharacteristic = characteristic;
         } else if (uuid == commandsUuid) {
           _commandCharacteristic = characteristic;
         }
       }
-      if (!foundService ||
-          _commandCharacteristic == null ||
-          _gattSubscriptions.length != 2) {
-        throw StateError(
-            'PassaGo service or required characteristics were not found');
-      }
+      break;
     }
+    if (!foundService ||
+        _commandCharacteristic == null ||
+        eventCharacteristic == null ||
+        statusCharacteristic == null) {
+      throw StateError(
+          'PassaGo service or required characteristics were not found');
+    }
+    _gattSubscriptions.add(
+      eventCharacteristic.onValueReceived.listen(_handleEventPacket),
+    );
+    _gattSubscriptions.add(
+      statusCharacteristic.onValueReceived.listen(_handleStatusPacket),
+    );
+    await eventCharacteristic.setNotifyValue(true);
+    await statusCharacteristic.setNotifyValue(true);
   }
 
   void _handleStatusPacket(List<int> value) {
