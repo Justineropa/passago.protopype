@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models.dart';
 import '../services/passenger_button_service.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
