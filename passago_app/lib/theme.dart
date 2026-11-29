@@ -17,7 +17,8 @@ class PG {
   static const muted = Color(0xFF727270); // secondary text, timestamps
 
   // Surfaces and lines
-  static const canvas = Color(0xFFFFFFFF);
+  static const canvas = Color(0xFFFFFFFF); // cards, bars, inputs
+  static const page = Color(0xFFFBF8FC); // page behind the cards (Stitch 'background')
   static const surface = Color(0xFFF5F3F6); // subtle fill for tags/segments
   static const tint = Color(0xFFFBF8FC); // faint highlight
   static const border = Color(0xFFBCB7B2); // hairlines
@@ -52,7 +53,7 @@ ThemeData buildTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: PG.canvas,
+    scaffoldBackgroundColor: PG.page,
     // Android's default font is Roboto, the chosen interface font.
     textTheme: Typography.blackMountainView.apply(
       bodyColor: PG.body,
