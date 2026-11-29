@@ -1,5 +1,9 @@
+// Uses NimBLE-Arduino (h2zero). Install it from Library Manager: search
+// "NimBLE-Arduino" and install it (not "ESP32 BLE Arduino" / BLEDevice.h,
+// and not the new arduino-esp32 core "BLE.h" library - this sketch does not
+// use either of those).
 #include <Arduino.h>
-#include <BLE.h>
+#include <NimBLEDevice.h>
 #include <Preferences.h>
 #include <LittleFS.h>
 #include <Wire.h>
@@ -20,10 +24,13 @@ static const uint8_t MSG_SHIFT_SYNC = 0x02;
 static const uint8_t MSG_ACK = 0x03;
 static const uint8_t MSG_STATUS = 0x04;
 
-static const BLEUUID SERVICE_UUID("7b2e0001-6d3a-4f8c-9a21-5c8d7e4b1000");
-static const BLEUUID STATUS_UUID("7b2e0002-6d3a-4f8c-9a21-5c8d7e4b1000");
-static const BLEUUID EVENTS_UUID("7b2e0003-6d3a-4f8c-9a21-5c8d7e4b1000");
-static const BLEUUID COMMANDS_UUID("7b2e0004-6d3a-4f8c-9a21-5c8d7e4b1000");
+// Same GATT UUIDs as before - the Flutter side (real_ble_button_service.dart)
+// matches on these, so it needs no change when the firmware's BLE library
+// changes.
+static const char *SERVICE_UUID = "7b2e0001-6d3a-4f8c-9a21-5c8d7e4b1000";
+static const char *STATUS_UUID = "7b2e0002-6d3a-4f8c-9a21-5c8d7e4b1000";
+static const char *EVENTS_UUID = "7b2e0003-6d3a-4f8c-9a21-5c8d7e4b1000";
+static const char *COMMANDS_UUID = "7b2e0004-6d3a-4f8c-9a21-5c8d7e4b1000";
 
 static const size_t EVENT_PACKET_SIZE = 18;
 static const size_t QUEUE_RECORD_SIZE = 20;
@@ -38,10 +45,10 @@ struct PendingEvent {
 
 Preferences preferences;
 Adafruit_SSD1306 display(128, 64, &Wire, -1);
-BLECharacteristic statusCharacteristic;
-BLECharacteristic eventsCharacteristic;
-BLECharacteristic commandsCharacteristic;
-BLEServer server;
+NimBLECharacteristic *statusCharacteristic = nullptr;
+NimBLECharacteristic *eventsCharacteristic = nullptr;
+NimBLECharacteristic *commandsCharacteristic = nullptr;
+NimBLEServer *server = nullptr;
 bool displayAvailable = false;
 
 uint32_t deviceId = 0;
@@ -87,10 +94,14 @@ uint64_t getUint64(const uint8_t *in, size_t offset) {
   return value;
 }
 
+void putUint16(uint8_t *out, size_t offset, uint16_t value) {
+  out[offset] = value & 0xff;
+  out[offset + 1] = (value >> 8) & 0xff;
+}
+
 bool loadQueue();
 bool appendQueueRecord(const PendingEvent &event);
 bool rewriteQueueWithout(size_t index);
-void putUint16(uint8_t *out, size_t offset, uint16_t value);
 
 void drawState(const char *line1, const char *line2 = nullptr) {
   if (!displayAvailable) return;
@@ -116,13 +127,8 @@ void drawState(const char *line1, const char *line2 = nullptr) {
 void publishStatus() {
   uint8_t packet[5] = {PROTOCOL_VERSION, MSG_STATUS, 255, 0, 0};
   putUint16(packet, 3, (uint16_t)queueCount);
-  statusCharacteristic.setValue(packet, sizeof(packet));
-  if (statusCharacteristic.getSubscribedCount() > 0) statusCharacteristic.notify();
-}
-
-void putUint16(uint8_t *out, size_t offset, uint16_t value) {
-  out[offset] = value & 0xff;
-  out[offset + 1] = (value >> 8) & 0xff;
+  statusCharacteristic->setValue(packet, sizeof(packet));
+  if (statusCharacteristic->getSubscribedCount() > 0) statusCharacteristic->notify();
 }
 
 void notifyEvent(const PendingEvent &event) {
@@ -132,9 +138,9 @@ void notifyEvent(const PendingEvent &event) {
   putUint32(packet, 2, event.deviceId);
   putUint32(packet, 6, event.sequence);
   putUint64(packet, 10, event.shiftId);
-  eventsCharacteristic.setValue(packet, sizeof(packet));
-  if (eventsCharacteristic.getSubscribedCount() > 0) {
-    eventsCharacteristic.notify();
+  eventsCharacteristic->setValue(packet, sizeof(packet));
+  if (eventsCharacteristic->getSubscribedCount() > 0) {
+    eventsCharacteristic->notify();
   }
 }
 
@@ -207,19 +213,49 @@ bool rewriteQueueWithout(size_t index) {
   return true;
 }
 
-void onClientConnect(BLEServer bleServer, const BLEConnInfo &conn) {
-  portENTER_CRITICAL(&callbackMux);
-  connected = true;
-  connectedEventPending = true;
-  portEXIT_CRITICAL(&callbackMux);
-}
+// --------------------------------------------------------------- BLE glue
+//
+// Callbacks run on the NimBLE host task, not the Arduino loop() task, so
+// they only set flags/queue data under the critical section; loop() does
+// the actual work. This mirrors the previous (BLE.h-based) design.
 
-void onClientDisconnect(BLEServer bleServer, const BLEConnInfo &conn, uint8_t reason) {
-  portENTER_CRITICAL(&callbackMux);
-  connected = false;
-  disconnectedEventPending = true;
-  portEXIT_CRITICAL(&callbackMux);
-}
+class ServerCallbacks : public NimBLEServerCallbacks {
+  void onConnect(NimBLEServer *bleServer, NimBLEConnInfo &connInfo) override {
+    portENTER_CRITICAL(&callbackMux);
+    connected = true;
+    connectedEventPending = true;
+    portEXIT_CRITICAL(&callbackMux);
+  }
+
+  void onDisconnect(NimBLEServer *bleServer, NimBLEConnInfo &connInfo, int reason) override {
+    portENTER_CRITICAL(&callbackMux);
+    connected = false;
+    disconnectedEventPending = true;
+    portEXIT_CRITICAL(&callbackMux);
+  }
+};
+
+class CommandCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic *characteristic, NimBLEConnInfo &connInfo) override {
+    const auto value = characteristic->getValue();
+    if (value.length() != 11) return;
+    const uint8_t *bytes = reinterpret_cast<const uint8_t *>(value.data());
+    if (bytes[0] != PROTOCOL_VERSION) return;
+    if (bytes[1] != MSG_SHIFT_SYNC && bytes[1] != MSG_ACK) return;
+    portENTER_CRITICAL(&callbackMux);
+    if (commandCount == COMMAND_QUEUE_CAPACITY) {
+      commandOverflow = true;
+    } else {
+      memcpy(pendingCommands[commandTail], bytes, 11);
+      commandTail = (commandTail + 1) % COMMAND_QUEUE_CAPACITY;
+      commandCount++;
+    }
+    portEXIT_CRITICAL(&callbackMux);
+  }
+};
+
+ServerCallbacks serverCallbacks;
+CommandCallbacks commandCallbacks;
 
 void setup() {
   Serial.begin(115200);
@@ -254,80 +290,47 @@ void setup() {
   loadQueue();
   if (queueCount >= QUEUE_CAPACITY) drawState("STORAGE ERROR", "QUEUE FULL");
 
-  BTStatus initStatus = BLE.begin("PassaGo button");
-  if (!initStatus) {
-    Serial.printf("BLE initialization failed: %s\n", initStatus.toString());
-    drawState("BLE ERROR");
-    while (true) delay(1000);
-  }
-  server = BLE.createServer();
+  NimBLEDevice::init("PassaGo button");
+  server = NimBLEDevice::createServer();
   if (!server) {
     Serial.println("BLE server creation failed");
     drawState("BLE ERROR");
     while (true) delay(1000);
   }
-  server.onConnect(onClientConnect);
-  server.onDisconnect(onClientDisconnect);
+  server->setCallbacks(&serverCallbacks);
 
-  BLEService service = server.createService(SERVICE_UUID);
+  NimBLEService *service = server->createService(SERVICE_UUID);
   if (!service) {
     Serial.println("BLE service creation failed");
     drawState("BLE ERROR");
     while (true) delay(1000);
   }
-  statusCharacteristic = service.createCharacteristic(
-    STATUS_UUID, BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadOpen);
-  eventsCharacteristic = service.createCharacteristic(
-    EVENTS_UUID, BLEProperty::Notify, BLEPermission::ReadOpen);
-  commandsCharacteristic = service.createCharacteristic(
-    COMMANDS_UUID, BLEProperty::Write, BLEPermission::WriteOpen);
+
+  statusCharacteristic = service->createCharacteristic(
+      STATUS_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
+  eventsCharacteristic = service->createCharacteristic(
+      EVENTS_UUID, NIMBLE_PROPERTY::NOTIFY);
+  commandsCharacteristic = service->createCharacteristic(
+      COMMANDS_UUID, NIMBLE_PROPERTY::WRITE);
   if (!statusCharacteristic || !eventsCharacteristic || !commandsCharacteristic) {
     Serial.println("BLE characteristic creation failed");
     drawState("BLE ERROR");
     while (true) delay(1000);
   }
+  commandsCharacteristic->setCallbacks(&commandCallbacks);
 
-  commandsCharacteristic.onWrite([](BLECharacteristic characteristic, const BLEConnInfo &conn) {
-    size_t valueLength = 0;
-    const uint8_t *value = characteristic.getValue(&valueLength);
-    if (valueLength != 11 || value[0] != PROTOCOL_VERSION) return;
-    if (value[1] != MSG_SHIFT_SYNC && value[1] != MSG_ACK) return;
-    portENTER_CRITICAL(&callbackMux);
-    if (commandCount == COMMAND_QUEUE_CAPACITY) {
-      commandOverflow = true;
-    } else {
-      memcpy(pendingCommands[commandTail], value, 11);
-      commandTail = (commandTail + 1) % COMMAND_QUEUE_CAPACITY;
-      commandCount++;
-    }
-    portEXIT_CRITICAL(&callbackMux);
-  });
+  service->start();
 
-  BTStatus serverStatus = server.start();
-  if (!serverStatus) {
-    Serial.printf("BLE GATT server start failed: %s\n", serverStatus.toString());
-    drawState("BLE ERROR");
-    while (true) delay(1000);
-  }
-  BLEAdvertising advertising = BLE.getAdvertising();
-  advertising.setType(BLEAdvType::ConnectableScannable);
-  advertising.setScanResponse(true);
-  BLEAdvertisementData advertisingData;
-  advertisingData.setFlags(BLEAdvFlag::GeneralDisc | BLEAdvFlag::BrEdrNotSupported);
-  advertisingData.setName("PassaGo button");
-  advertising.setAdvertisementData(advertisingData);
-  BLEAdvertisementData scanResponseData;
-  scanResponseData.addServiceUUID(SERVICE_UUID);
-  advertising.setScanResponseData(scanResponseData);
-  BTStatus advertisingStatus = advertising.start();
-  if (!advertisingStatus) {
-    Serial.printf("BLE advertising start failed: %s\n", advertisingStatus.toString());
+  NimBLEAdvertising *advertising = NimBLEDevice::getAdvertising();
+  advertising->addServiceUUID(SERVICE_UUID);
+  advertising->setScanResponse(true);
+  if (!advertising->start()) {
+    Serial.println("BLE advertising start failed");
     drawState("BLE ERROR");
     while (true) delay(1000);
   }
   Serial.println("PassaGo BLE GATT server ready and advertising");
-  Serial.printf("BLE device name: PassaGo button; service UUID: %s\n",
-                SERVICE_UUID.toString().c_str());
+  Serial.printf("BLE device name: PassaGo button; service UUID: %s\n", SERVICE_UUID);
 
   publishStatus();
   if (!activeShift) drawState("NO ACTIVE SHIFT");
@@ -363,10 +366,7 @@ void loop() {
 
   if (wasDisconnected) {
     Serial.println("BLE client disconnected; restarting advertising");
-    BTStatus restartStatus = server.startAdvertising();
-    if (!restartStatus) {
-      Serial.printf("BLE advertising restart failed: %s\n", restartStatus.toString());
-    }
+    NimBLEDevice::startAdvertising();
     drawState(queueCount > 0 ? "WAITING FOR APP" : "READY");
   }
   if (wasConnected) {
