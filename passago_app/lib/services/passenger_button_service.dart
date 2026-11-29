@@ -49,6 +49,7 @@ abstract class PassengerButtonService {
   Stream<ButtonConnection> get connection;
   Stream<DiscoveredButtonDevice> get discoveries;
   Stream<String> get scanErrors;
+  Stream<String> get scanDiagnostics;
   ButtonConnection get currentConnection;
 
   /// Battery of the handlebar device in percent, or null when unknown.
@@ -89,22 +90,24 @@ class SimulatedButtonService implements PassengerButtonService {
   Stream<ButtonConnection> get connection => _connection.stream;
   final _discoveries = StreamController<DiscoveredButtonDevice>.broadcast();
   final _scanErrors = StreamController<String>.broadcast();
+  final _scanDiagnostics = StreamController<String>.broadcast();
 
   @override
   Stream<DiscoveredButtonDevice> get discoveries => _discoveries.stream;
   @override
   Stream<String> get scanErrors => _scanErrors.stream;
+  @override
+  Stream<String> get scanDiagnostics => _scanDiagnostics.stream;
 
   @override
   ButtonConnection get currentConnection => _current;
 
   // Placeholder value. A real device reports its own battery.
   @override
-  int? get batteryPercent =>
-      (_current == ButtonConnection.connected ||
-              _current == ButtonConnection.reconnecting)
-          ? 94
-          : null;
+  int? get batteryPercent => (_current == ButtonConnection.connected ||
+          _current == ButtonConnection.reconnecting)
+      ? 94
+      : null;
 
   void _setConnection(ButtonConnection value) {
     _current = value;
@@ -128,8 +131,10 @@ class SimulatedButtonService implements PassengerButtonService {
     if (_current == ButtonConnection.disconnected) return;
     _setConnection(ButtonConnection.disconnected);
   }
+
   @override
-  Future<void> startScan({Duration timeout = const Duration(seconds: 15)}) async {}
+  Future<void> startScan(
+      {Duration timeout = const Duration(seconds: 15)}) async {}
   @override
   Future<void> stopScan() async {}
   @override
@@ -179,6 +184,7 @@ class SimulatedButtonService implements PassengerButtonService {
     _reconnectTimer?.cancel();
     _discoveries.close();
     _scanErrors.close();
+    _scanDiagnostics.close();
     _events.close();
     _connection.close();
   }

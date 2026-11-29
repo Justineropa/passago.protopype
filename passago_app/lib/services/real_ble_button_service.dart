@@ -7,26 +7,27 @@ import 'package:permission_handler/permission_handler.dart';
 import 'passenger_button_service.dart';
 
 class RealBleButtonService implements PassengerButtonService {
-  static const serviceUuid =
-      '7b2e0001-6d3a-4f8c-9a21-5c8d7e4b1000';
-  static const statusUuid =
-      '7b2e0002-6d3a-4f8c-9a21-5c8d7e4b1000';
-  static const eventsUuid =
-      '7b2e0003-6d3a-4f8c-9a21-5c8d7e4b1000';
-  static const commandsUuid =
-      '7b2e0004-6d3a-4f8c-9a21-5c8d7e4b1000';
+  static const serviceUuid = '7b2e0001-6d3a-4f8c-9a21-5c8d7e4b1000';
+  static const statusUuid = '7b2e0002-6d3a-4f8c-9a21-5c8d7e4b1000';
+  static const eventsUuid = '7b2e0003-6d3a-4f8c-9a21-5c8d7e4b1000';
+  static const commandsUuid = '7b2e0004-6d3a-4f8c-9a21-5c8d7e4b1000';
 
   final _events = StreamController<ButtonEvent>.broadcast();
   final _connection = StreamController<ButtonConnection>.broadcast();
   final _discoveries = StreamController<DiscoveredButtonDevice>.broadcast();
   final _scanErrors = StreamController<String>.broadcast();
+  final _scanDiagnostics = StreamController<String>.broadcast();
   final List<StreamSubscription<dynamic>> _subscriptions = [];
+  final List<StreamSubscription<dynamic>> _gattSubscriptions = [];
 
   BluetoothDevice? _device;
   BluetoothCharacteristic? _commandCharacteristic;
   ButtonConnection _current = ButtonConnection.disconnected;
   int? _battery;
   bool _userDisconnected = false;
+  bool _hasConnected = false;
+  Future<void>? _gattSetup;
+  final Set<String> _reportedDevices = {};
 
   @override
   Stream<ButtonEvent> get events => _events.stream;
@@ -36,6 +37,8 @@ class RealBleButtonService implements PassengerButtonService {
   Stream<DiscoveredButtonDevice> get discoveries => _discoveries.stream;
   @override
   Stream<String> get scanErrors => _scanErrors.stream;
+  @override
+  Stream<String> get scanDiagnostics => _scanDiagnostics.stream;
   @override
   ButtonConnection get currentConnection => _current;
   @override
@@ -47,48 +50,63 @@ class RealBleButtonService implements PassengerButtonService {
   }
 
   Future<bool> _ensurePermissions() async {
-    final scan = await Permission.bluetoothScan.request();
-    final connect = await Permission.bluetoothConnect.request();
-    if (!scan.isGranted || !connect.isGranted) {
-      _scanErrors.add('Bluetooth permissions denied');
+    try {
+      final scan = await Permission.bluetoothScan.request();
+      final connect = await Permission.bluetoothConnect.request();
+      if (!scan.isGranted || !connect.isGranted) {
+        _scanErrors.add('Bluetooth permissions denied');
+        return false;
+      }
+      final adapterState = await FlutterBluePlus.adapterState.first
+          .timeout(const Duration(seconds: 5));
+      if (adapterState != BluetoothAdapterState.on) {
+        _scanErrors.add('Bluetooth is turned off');
+        return false;
+      }
+      return true;
+    } catch (error) {
+      _scanErrors.add('Unable to check Bluetooth state: $error');
       return false;
     }
-    if (FlutterBluePlus.adapterStateNow != BluetoothAdapterState.on) {
-      _scanErrors.add('Bluetooth is turned off');
-      return false;
-    }
-    return true;
   }
 
   @override
-  Future<void> startScan({Duration timeout = const Duration(seconds: 15)}) async {
+  Future<void> startScan(
+      {Duration timeout = const Duration(seconds: 15)}) async {
     if (!await _ensurePermissions()) return;
     await FlutterBluePlus.stopScan();
+    _reportedDevices.clear();
+    _scanDiagnostics.add('Scanning for BLE advertisements...');
     final sub = FlutterBluePlus.onScanResults.listen((results) {
+      final names = <String>[];
       for (final result in results) {
         final advertisedName = result.advertisementData.advName;
         final name = advertisedName.isNotEmpty
             ? advertisedName
             : result.device.platformName;
-        if (name.isEmpty && result.advertisementData.serviceUuids.isEmpty) {
-          continue;
-        }
+        if (name.isNotEmpty && !names.contains(name)) names.add(name);
         final hasService = result.advertisementData.serviceUuids
             .any((uuid) => uuid.toString().toLowerCase() == serviceUuid);
-        if (hasService || name.toLowerCase().contains('passago')) {
+        if ((hasService || name.toLowerCase().contains('passago')) &&
+            _reportedDevices.add(result.device.remoteId.str)) {
           _discoveries.add(
             DiscoveredButtonDevice(id: result.device.remoteId.str, name: name),
           );
         }
       }
+      final sample = names.take(3).join(', ');
+      _scanDiagnostics.add(
+        'BLE devices seen: ${results.length}'
+        '${sample.isEmpty ? '' : ' ($sample${names.length > 3 ? ', …' : ''})'}',
+      );
     }, onError: (Object error) {
       _scanErrors.add(error.toString());
     });
     _subscriptions.add(sub);
     try {
       await FlutterBluePlus.startScan(
-        withServices: [Guid(serviceUuid)],
         timeout: timeout,
+        androidScanMode: AndroidScanMode.lowLatency,
       );
     } catch (error) {
       _scanErrors.add(error.toString());
@@ -106,35 +124,68 @@ class RealBleButtonService implements PassengerButtonService {
   @override
   Future<void> connectTo(String deviceId) async {
     if (!await _ensurePermissions()) return;
+    if (deviceId.isEmpty) {
+      _scanErrors.add('Connection failed: no device selected');
+      return;
+    }
     await FlutterBluePlus.stopScan();
     final device = BluetoothDevice(remoteId: DeviceIdentifier(deviceId));
     _device = device;
     _userDisconnected = false;
+    _hasConnected = false;
     _setConnection(ButtonConnection.connecting);
 
     _subscriptions.add(
-      device.connectionState.listen((state) async {
+      device.connectionState.listen((state) {
         if (state == BluetoothConnectionState.connected) {
-          await _rediscoverAndSubscribe();
-          _setConnection(ButtonConnection.connected);
+          _hasConnected = true;
+          unawaited(_completeConnectionSetup().catchError((Object _) {}));
         } else if (state == BluetoothConnectionState.disconnected) {
           _battery = null;
-          if (!_userDisconnected) {
+          if (_hasConnected && !_userDisconnected) {
             _setConnection(ButtonConnection.reconnecting);
-            await _attemptReconnect();
+            unawaited(_attemptReconnect());
           } else {
-            _setConnection(ButtonConnection.disconnected);
+            if (_userDisconnected) {
+              _setConnection(ButtonConnection.disconnected);
+            }
           }
         }
       }),
     );
 
     try {
-      await device.connect(license: License.nonprofit);
+      await device.connect(
+        license: License.nonprofit,
+        timeout: const Duration(seconds: 20),
+      );
+      await _completeConnectionSetup();
     } catch (error) {
       _setConnection(ButtonConnection.disconnected);
       _scanErrors.add('Connection failed: $error');
+      rethrow;
     }
+  }
+
+  Future<void> _completeConnectionSetup() async {
+    try {
+      await _ensureGattReady();
+      _setConnection(ButtonConnection.connected);
+    } catch (error) {
+      _setConnection(ButtonConnection.disconnected);
+      _scanErrors.add('Connection failed during service discovery: $error');
+      rethrow;
+    }
+  }
+
+  Future<void> _ensureGattReady() {
+    final setup = _gattSetup;
+    if (setup != null) return setup;
+    final future = _rediscoverAndSubscribe();
+    _gattSetup = future;
+    return future.whenComplete(() {
+      if (identical(_gattSetup, future)) _gattSetup = null;
+    });
   }
 
   Future<void> _attemptReconnect() async {
@@ -154,24 +205,37 @@ class RealBleButtonService implements PassengerButtonService {
   Future<void> _rediscoverAndSubscribe() async {
     final device = _device;
     if (device == null) return;
+    for (final subscription in _gattSubscriptions) {
+      await subscription.cancel();
+    }
+    _gattSubscriptions.clear();
+    _commandCharacteristic = null;
     final services = await device.discoverServices();
+    var foundService = false;
     for (final service in services) {
       if (service.uuid.toString().toLowerCase() != serviceUuid) continue;
+      foundService = true;
       for (final characteristic in service.characteristics) {
         final uuid = characteristic.uuid.toString().toLowerCase();
         if (uuid == eventsUuid) {
           await characteristic.setNotifyValue(true);
-          _subscriptions.add(
+          _gattSubscriptions.add(
             characteristic.onValueReceived.listen(_handleEventPacket),
           );
         } else if (uuid == statusUuid) {
           await characteristic.setNotifyValue(true);
-          _subscriptions.add(
+          _gattSubscriptions.add(
             characteristic.onValueReceived.listen(_handleStatusPacket),
           );
         } else if (uuid == commandsUuid) {
           _commandCharacteristic = characteristic;
         }
+      }
+      if (!foundService ||
+          _commandCharacteristic == null ||
+          _gattSubscriptions.length != 2) {
+        throw StateError(
+            'PassaGo service or required characteristics were not found');
       }
     }
   }
@@ -231,6 +295,7 @@ class RealBleButtonService implements PassengerButtonService {
   @override
   Future<void> disconnect() async {
     _userDisconnected = true;
+    _hasConnected = false;
     await _device?.disconnect();
     _setConnection(ButtonConnection.disconnected);
   }
@@ -240,10 +305,14 @@ class RealBleButtonService implements PassengerButtonService {
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
+    for (final subscription in _gattSubscriptions) {
+      subscription.cancel();
+    }
     _device?.disconnect();
     _events.close();
     _connection.close();
     _discoveries.close();
     _scanErrors.close();
+    _scanDiagnostics.close();
   }
 }

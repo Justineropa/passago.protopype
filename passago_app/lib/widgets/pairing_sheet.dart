@@ -40,9 +40,8 @@ enum _Step {
   connectionFailed,
 }
 
-/// Prototype pairing flow: the simulated device is "found" after a short
-/// search. The real Bluetooth version adds the Bluetooth-off and not-found
-/// states with the real scan.
+/// Scans for a real PassaGo BLE device, while preserving the simulated flow
+/// when the demo service is explicitly selected.
 class _PairingSheet extends StatefulWidget {
   const _PairingSheet({required this.state});
 
@@ -57,7 +56,12 @@ class _PairingSheetState extends State<_PairingSheet> {
   Timer? _searchTimer;
   StreamSubscription<DiscoveredButtonDevice>? _discoverySub;
   StreamSubscription<String>? _errorSub;
+  StreamSubscription<String>? _diagnosticSub;
   String? _foundDeviceId;
+  String? _foundDeviceName;
+  String? _connectionError;
+  String? _scanError;
+  String _scanDiagnostic = 'Waiting for scan results...';
   bool get _isRealBle => widget.state.buttonService is RealBleButtonService;
 
   @override
@@ -68,28 +72,44 @@ class _PairingSheetState extends State<_PairingSheet> {
         if (!mounted) return;
         setState(() {
           _foundDeviceId = device.id;
+          _foundDeviceName = device.name;
           _step = _Step.found;
         });
       });
       _errorSub = widget.state.buttonService.scanErrors.listen((error) {
         if (!mounted) return;
         setState(() {
+          _scanError = error;
           if (error.contains('turned off')) {
             _step = _Step.bluetoothOff;
           } else if (error.contains('permissions denied')) {
             _step = _Step.permissionDenied;
           } else if (error.contains('Connection failed')) {
             _step = _Step.connectionFailed;
+            _connectionError = error;
+          } else if (error.contains('Unable to check Bluetooth state')) {
+            _step = _Step.connectionFailed;
+            _connectionError = error;
           } else if (_foundDeviceId == null) {
             _step = _Step.noDevice;
           }
         });
+      });
+      _diagnosticSub =
+          widget.state.buttonService.scanDiagnostics.listen((diagnostic) {
+        if (!mounted) return;
+        setState(() => _scanDiagnostic = diagnostic);
       });
       unawaited(widget.state.buttonService.startScan(
         timeout: const Duration(seconds: 15),
       ));
       _searchTimer = Timer(const Duration(seconds: 16), () {
         if (mounted && _step == _Step.searching) {
+          if (_scanDiagnostic == 'Scanning for BLE advertisements...' ||
+              _scanDiagnostic.startsWith('BLE devices seen: 0')) {
+            _scanDiagnostic =
+                'Scan finished with no BLE advertisements received.';
+          }
           setState(() => _step = _Step.noDevice);
         }
       });
@@ -105,23 +125,73 @@ class _PairingSheetState extends State<_PairingSheet> {
     _searchTimer?.cancel();
     _discoverySub?.cancel();
     _errorSub?.cancel();
+    _diagnosticSub?.cancel();
     unawaited(widget.state.buttonService.stopScan());
     super.dispose();
   }
 
   Future<void> _connect() async {
     setState(() => _step = _Step.connecting);
-    if (_isRealBle) {
-      await widget.state.buttonService.connectTo(_foundDeviceId ?? '');
-    } else {
-      await widget.state.connectButton();
+    try {
+      if (_isRealBle) {
+        await widget.state.buttonService.connectTo(_foundDeviceId ?? '');
+      } else {
+        await widget.state.connectButton();
+      }
+      if (mounted && widget.state.connection == ButtonConnection.connected) {
+        Navigator.of(context).pop();
+      } else if (mounted) {
+        setState(() {
+          _step = _Step.connectionFailed;
+          _connectionError ??= 'The device did not complete GATT connection.';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _step = _Step.connectionFailed;
+          _connectionError = error.toString();
+        });
+      }
     }
-    if (mounted &&
-        widget.state.connection == ButtonConnection.connected) {
-      Navigator.of(context).pop();
-    } else if (mounted) {
-      setState(() => _step = _Step.connectionFailed);
+  }
+
+  Future<void> _retryScan() async {
+    _searchTimer?.cancel();
+    setState(() {
+      _step = _Step.searching;
+      _foundDeviceId = null;
+      _foundDeviceName = null;
+      _connectionError = null;
+      _scanError = null;
+      _scanDiagnostic = 'Waiting for scan results...';
+    });
+    _searchTimer = Timer(const Duration(seconds: 16), () {
+      if (mounted && _step == _Step.searching) {
+        if (_scanDiagnostic == 'Scanning for BLE advertisements...' ||
+            _scanDiagnostic.startsWith('BLE devices seen: 0')) {
+          _scanDiagnostic =
+              'Scan finished with no BLE advertisements received.';
+        }
+        setState(() => _step = _Step.noDevice);
+      }
+    });
+    await widget.state.buttonService.startScan(
+      timeout: const Duration(seconds: 15),
+    );
+  }
+
+  String get _foundDeviceLabel {
+    final name = _foundDeviceName;
+    return name == null || name.isEmpty ? 'PassaGo device' : name;
+  }
+
+  String get _connectionFailureText {
+    final error = _connectionError;
+    if (error == null || error.isEmpty) {
+      return 'Keep the device close and retry pairing.';
     }
+    return 'Keep the device close and retry. $error';
   }
 
   @override
@@ -151,9 +221,11 @@ class _PairingSheetState extends State<_PairingSheet> {
           ],
         );
       case _Step.noDevice:
-        content = const _Status(
+        content = _Status(
           title: 'No PassaGo device found',
-          text: 'Turn on the handlebar button and keep it close, then scan again.',
+          text:
+              'Turn on the handlebar button and keep it close, then scan again. $_scanDiagnostic'
+              '${_scanError == null ? '' : ' Scan error: $_scanError'}',
           busy: false,
         );
       case _Step.bluetoothOff:
@@ -169,9 +241,9 @@ class _PairingSheetState extends State<_PairingSheet> {
           busy: false,
         );
       case _Step.connectionFailed:
-        content = const _Status(
+        content = _Status(
           title: 'Could not connect',
-          text: 'Keep the device close and retry pairing.',
+          text: _connectionFailureText,
           busy: false,
         );
       case _Step.found:
@@ -204,12 +276,12 @@ class _PairingSheetState extends State<_PairingSheet> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'PassaGo button',
+                          _foundDeviceLabel,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
@@ -328,6 +400,15 @@ class _PairingSheetState extends State<_PairingSheet> {
                   label: 'Connect',
                   icon: Icons.bluetooth_connected,
                   onPressed: _connect,
+                )
+              else if (_step == _Step.noDevice ||
+                  _step == _Step.bluetoothOff ||
+                  _step == _Step.permissionDenied ||
+                  _step == _Step.connectionFailed)
+                PgButton(
+                  label: 'Scan again',
+                  icon: Icons.bluetooth_searching,
+                  onPressed: _retryScan,
                 )
               else if (_step != _Step.connecting)
                 PgButton(

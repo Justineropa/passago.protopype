@@ -42,14 +42,24 @@ BLECharacteristic statusCharacteristic;
 BLECharacteristic eventsCharacteristic;
 BLECharacteristic commandsCharacteristic;
 BLEServer server;
+bool displayAvailable = false;
 
 uint32_t deviceId = 0;
 uint32_t nextSequence = 1;
 uint64_t synchronizedShiftId = 0;
 bool activeShift = false;
-bool connected = false;
+volatile bool connected = false;
 bool lastAckDisplayed = false;
 uint32_t lastRegisteredSequence = 0;
+portMUX_TYPE callbackMux = portMUX_INITIALIZER_UNLOCKED;
+volatile bool connectedEventPending = false;
+volatile bool disconnectedEventPending = false;
+static const uint8_t COMMAND_QUEUE_CAPACITY = 8;
+uint8_t pendingCommands[COMMAND_QUEUE_CAPACITY][11];
+uint8_t commandHead = 0;
+uint8_t commandTail = 0;
+uint8_t commandCount = 0;
+volatile bool commandOverflow = false;
 PendingEvent queue[QUEUE_CAPACITY];
 size_t queueCount = 0;
 
@@ -83,6 +93,7 @@ bool rewriteQueueWithout(size_t index);
 void putUint16(uint8_t *out, size_t offset, uint16_t value);
 
 void drawState(const char *line1, const char *line2 = nullptr) {
+  if (!displayAvailable) return;
   display.clearDisplay();
   display.setTextColor(SSD1306_WHITE);
   display.setTextSize(1);
@@ -197,30 +208,31 @@ bool rewriteQueueWithout(size_t index) {
 }
 
 void onClientConnect(BLEServer bleServer, const BLEConnInfo &conn) {
+  portENTER_CRITICAL(&callbackMux);
   connected = true;
-  drawState(activeShift ? "READY" : "NO ACTIVE SHIFT");
-  if (queueCount > 0) {
-    for (size_t i = 0; i < queueCount; ++i) notifyEvent(queue[i]);
-  }
-  publishStatus();
+  connectedEventPending = true;
+  portEXIT_CRITICAL(&callbackMux);
 }
 
 void onClientDisconnect(BLEServer bleServer, const BLEConnInfo &conn, uint8_t reason) {
+  portENTER_CRITICAL(&callbackMux);
   connected = false;
-  bleServer.startAdvertising();
-  drawState(queueCount > 0 ? "WAITING FOR APP" : "READY");
+  disconnectedEventPending = true;
+  portEXIT_CRITICAL(&callbackMux);
 }
 
 void setup() {
   Serial.begin(115200);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
   Wire.begin(OLED_SDA, OLED_SCL);
-  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
-    for (;;) delay(1000);
+  displayAvailable = display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  if (!displayAvailable) {
+    Serial.println("OLED not found at 0x3C; continuing without display");
+  } else {
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    drawState("READY");
   }
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
-  drawState("READY");
 
   if (!LittleFS.begin(true)) drawState("STORAGE ERROR");
 
@@ -243,56 +255,79 @@ void setup() {
   if (queueCount >= QUEUE_CAPACITY) drawState("STORAGE ERROR", "QUEUE FULL");
 
   BTStatus initStatus = BLE.begin("PassaGo button");
-  if (!initStatus) drawState("BLE ERROR");
+  if (!initStatus) {
+    Serial.printf("BLE initialization failed: %s\n", initStatus.toString());
+    drawState("BLE ERROR");
+    while (true) delay(1000);
+  }
   server = BLE.createServer();
+  if (!server) {
+    Serial.println("BLE server creation failed");
+    drawState("BLE ERROR");
+    while (true) delay(1000);
+  }
   server.onConnect(onClientConnect);
   server.onDisconnect(onClientDisconnect);
 
   BLEService service = server.createService(SERVICE_UUID);
+  if (!service) {
+    Serial.println("BLE service creation failed");
+    drawState("BLE ERROR");
+    while (true) delay(1000);
+  }
   statusCharacteristic = service.createCharacteristic(
     STATUS_UUID, BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadOpen);
   eventsCharacteristic = service.createCharacteristic(
     EVENTS_UUID, BLEProperty::Notify, BLEPermission::ReadOpen);
   commandsCharacteristic = service.createCharacteristic(
     COMMANDS_UUID, BLEProperty::Write, BLEPermission::WriteOpen);
+  if (!statusCharacteristic || !eventsCharacteristic || !commandsCharacteristic) {
+    Serial.println("BLE characteristic creation failed");
+    drawState("BLE ERROR");
+    while (true) delay(1000);
+  }
 
   commandsCharacteristic.onWrite([](BLECharacteristic characteristic, const BLEConnInfo &conn) {
     size_t valueLength = 0;
     const uint8_t *value = characteristic.getValue(&valueLength);
-    if (valueLength == 11 && value[0] == PROTOCOL_VERSION) {
-      if (value[1] == MSG_SHIFT_SYNC) {
-        if (value[2] > 1) return;
-        activeShift = value[2] == 1;
-        synchronizedShiftId = getUint64(value, 3);
-        if (!activeShift) synchronizedShiftId = getUint64(value, 3);
-        preferences.putBool("shift_active", activeShift);
-        preferences.putULong64("shift_id", synchronizedShiftId);
-        drawState(activeShift ? "READY" : "NO ACTIVE SHIFT");
-        publishStatus();
-      } else if (value[1] == MSG_ACK) {
-        uint32_t ackDevice = getUint32(value, 2);
-        uint32_t ackSequence = getUint32(value, 6);
-        uint8_t result = value[10];
-        if (ackDevice != deviceId) return;
-        for (size_t i = 0; i < queueCount; ++i) {
-          if (queue[i].sequence == ackSequence &&
-              (result == 0x00 || result == 0x01)) {
-            rewriteQueueWithout(i);
-            lastAckDisplayed = true;
-            lastRegisteredSequence = ackSequence;
-            drawState("REGISTERED!");
-            publishStatus();
-            break;
-          }
-        }
-      }
+    if (valueLength != 11 || value[0] != PROTOCOL_VERSION) return;
+    if (value[1] != MSG_SHIFT_SYNC && value[1] != MSG_ACK) return;
+    portENTER_CRITICAL(&callbackMux);
+    if (commandCount == COMMAND_QUEUE_CAPACITY) {
+      commandOverflow = true;
+    } else {
+      memcpy(pendingCommands[commandTail], value, 11);
+      commandTail = (commandTail + 1) % COMMAND_QUEUE_CAPACITY;
+      commandCount++;
     }
+    portEXIT_CRITICAL(&callbackMux);
   });
 
-  server.start();
+  BTStatus serverStatus = server.start();
+  if (!serverStatus) {
+    Serial.printf("BLE GATT server start failed: %s\n", serverStatus.toString());
+    drawState("BLE ERROR");
+    while (true) delay(1000);
+  }
   BLEAdvertising advertising = BLE.getAdvertising();
-  advertising.addServiceUUID(SERVICE_UUID);
-  advertising.start();
+  advertising.setType(BLEAdvType::ConnectableScannable);
+  advertising.setScanResponse(true);
+  BLEAdvertisementData advertisingData;
+  advertisingData.setFlags(BLEAdvFlag::GeneralDisc | BLEAdvFlag::BrEdrNotSupported);
+  advertisingData.setName("PassaGo button");
+  advertising.setAdvertisementData(advertisingData);
+  BLEAdvertisementData scanResponseData;
+  scanResponseData.addServiceUUID(SERVICE_UUID);
+  advertising.setScanResponseData(scanResponseData);
+  BTStatus advertisingStatus = advertising.start();
+  if (!advertisingStatus) {
+    Serial.printf("BLE advertising start failed: %s\n", advertisingStatus.toString());
+    drawState("BLE ERROR");
+    while (true) delay(1000);
+  }
+  Serial.println("PassaGo BLE GATT server ready and advertising");
+  Serial.printf("BLE device name: PassaGo button; service UUID: %s\n",
+                SERVICE_UUID.toString().c_str());
 
   publishStatus();
   if (!activeShift) drawState("NO ACTIVE SHIFT");
@@ -305,6 +340,76 @@ void loop() {
   static uint32_t lastDebounceMs = 0;
   static uint32_t lastRetransmitMs = 0;
   static uint32_t registeredUntilMs = 0;
+
+  bool wasConnected = false;
+  bool wasDisconnected = false;
+  bool queueCommand = false;
+  bool overflowed = false;
+  uint8_t command[11];
+  portENTER_CRITICAL(&callbackMux);
+  wasConnected = connectedEventPending;
+  wasDisconnected = disconnectedEventPending;
+  connectedEventPending = false;
+  disconnectedEventPending = false;
+  if (commandCount > 0) {
+    memcpy(command, pendingCommands[commandHead], sizeof(command));
+    commandHead = (commandHead + 1) % COMMAND_QUEUE_CAPACITY;
+    commandCount--;
+    queueCommand = true;
+  }
+  overflowed = commandOverflow;
+  commandOverflow = false;
+  portEXIT_CRITICAL(&callbackMux);
+
+  if (wasDisconnected) {
+    Serial.println("BLE client disconnected; restarting advertising");
+    BTStatus restartStatus = server.startAdvertising();
+    if (!restartStatus) {
+      Serial.printf("BLE advertising restart failed: %s\n", restartStatus.toString());
+    }
+    drawState(queueCount > 0 ? "WAITING FOR APP" : "READY");
+  }
+  if (wasConnected) {
+    Serial.println("BLE client connected");
+    drawState(activeShift ? "READY" : "NO ACTIVE SHIFT");
+    if (queueCount > 0) {
+      for (size_t i = 0; i < queueCount; ++i) notifyEvent(queue[i]);
+    }
+    publishStatus();
+  }
+  if (overflowed) Serial.println("BLE command queue full; command was not accepted");
+
+  if (queueCommand) {
+    if (command[1] == MSG_SHIFT_SYNC && command[2] <= 1) {
+      activeShift = command[2] == 1;
+      synchronizedShiftId = getUint64(command, 3);
+      preferences.putBool("shift_active", activeShift);
+      preferences.putULong64("shift_id", synchronizedShiftId);
+      drawState(activeShift ? "READY" : "NO ACTIVE SHIFT");
+      publishStatus();
+    } else if (command[1] == MSG_ACK) {
+      uint32_t ackDevice = getUint32(command, 2);
+      uint32_t ackSequence = getUint32(command, 6);
+      uint8_t result = command[10];
+      if (ackDevice == deviceId) {
+        for (size_t i = 0; i < queueCount; ++i) {
+          if (queue[i].sequence == ackSequence &&
+              (result == 0x00 || result == 0x01)) {
+            if (rewriteQueueWithout(i)) {
+              lastAckDisplayed = true;
+              lastRegisteredSequence = ackSequence;
+              drawState("REGISTERED!");
+              publishStatus();
+            } else {
+              Serial.println("Failed to remove acknowledged event from durable queue");
+              drawState("STORAGE ERROR");
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
 
   bool button = digitalRead(BUTTON_PIN);
   uint32_t now = millis();
