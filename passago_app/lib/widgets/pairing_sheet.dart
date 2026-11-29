@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../screens/permission_explainer_screen.dart';
 import '../state/app_state.dart';
+import '../services/passenger_button_service.dart';
+import '../services/real_ble_button_service.dart';
 import '../theme.dart';
 import 'common.dart';
 
@@ -28,7 +30,15 @@ Future<void> startDevicePairing(BuildContext context, AppState state) async {
   );
 }
 
-enum _Step { searching, found, connecting }
+enum _Step {
+  searching,
+  found,
+  connecting,
+  noDevice,
+  bluetoothOff,
+  permissionDenied,
+  connectionFailed,
+}
 
 /// Prototype pairing flow: the simulated device is "found" after a short
 /// search. The real Bluetooth version adds the Bluetooth-off and not-found
@@ -45,25 +55,73 @@ class _PairingSheet extends StatefulWidget {
 class _PairingSheetState extends State<_PairingSheet> {
   _Step _step = _Step.searching;
   Timer? _searchTimer;
+  StreamSubscription<DiscoveredButtonDevice>? _discoverySub;
+  StreamSubscription<String>? _errorSub;
+  String? _foundDeviceId;
+  bool get _isRealBle => widget.state.buttonService is RealBleButtonService;
 
   @override
   void initState() {
     super.initState();
-    _searchTimer = Timer(const Duration(milliseconds: 1800), () {
-      if (mounted) setState(() => _step = _Step.found);
-    });
+    if (_isRealBle) {
+      _discoverySub = widget.state.buttonService.discoveries.listen((device) {
+        if (!mounted) return;
+        setState(() {
+          _foundDeviceId = device.id;
+          _step = _Step.found;
+        });
+      });
+      _errorSub = widget.state.buttonService.scanErrors.listen((error) {
+        if (!mounted) return;
+        setState(() {
+          if (error.contains('turned off')) {
+            _step = _Step.bluetoothOff;
+          } else if (error.contains('permissions denied')) {
+            _step = _Step.permissionDenied;
+          } else if (error.contains('Connection failed')) {
+            _step = _Step.connectionFailed;
+          } else if (_foundDeviceId == null) {
+            _step = _Step.noDevice;
+          }
+        });
+      });
+      unawaited(widget.state.buttonService.startScan(
+        timeout: const Duration(seconds: 15),
+      ));
+      _searchTimer = Timer(const Duration(seconds: 16), () {
+        if (mounted && _step == _Step.searching) {
+          setState(() => _step = _Step.noDevice);
+        }
+      });
+    } else {
+      _searchTimer = Timer(const Duration(milliseconds: 1800), () {
+        if (mounted) setState(() => _step = _Step.found);
+      });
+    }
   }
 
   @override
   void dispose() {
     _searchTimer?.cancel();
+    _discoverySub?.cancel();
+    _errorSub?.cancel();
+    unawaited(widget.state.buttonService.stopScan());
     super.dispose();
   }
 
   Future<void> _connect() async {
     setState(() => _step = _Step.connecting);
-    await widget.state.connectButton();
-    if (mounted) Navigator.of(context).pop();
+    if (_isRealBle) {
+      await widget.state.buttonService.connectTo(_foundDeviceId ?? '');
+    } else {
+      await widget.state.connectButton();
+    }
+    if (mounted &&
+        widget.state.connection == ButtonConnection.connected) {
+      Navigator.of(context).pop();
+    } else if (mounted) {
+      setState(() => _step = _Step.connectionFailed);
+    }
   }
 
   @override
@@ -91,6 +149,30 @@ class _PairingSheetState extends State<_PairingSheet> {
               style: TextStyle(fontSize: 12, height: 1.4, color: PG.body),
             ),
           ],
+        );
+      case _Step.noDevice:
+        content = const _Status(
+          title: 'No PassaGo device found',
+          text: 'Turn on the handlebar button and keep it close, then scan again.',
+          busy: false,
+        );
+      case _Step.bluetoothOff:
+        content = const _Status(
+          title: 'Bluetooth is off',
+          text: 'Turn on Bluetooth in your phone settings, then try again.',
+          busy: false,
+        );
+      case _Step.permissionDenied:
+        content = const _Status(
+          title: 'Bluetooth permission denied',
+          text: 'Allow nearby devices/Bluetooth access, then scan again.',
+          busy: false,
+        );
+      case _Step.connectionFailed:
+        content = const _Status(
+          title: 'Could not connect',
+          text: 'Keep the device close and retry pairing.',
+          busy: false,
         );
       case _Step.found:
         content = Column(

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../data/mock_data.dart';
+import '../data/event_ledger.dart';
 import '../logic/queue_logic.dart';
 import '../models.dart';
 import '../services/passenger_button_service.dart';
@@ -36,14 +38,19 @@ enum RegisterResult {
 ///  * The shift ends when the quota is reached (after the current trip), when
 ///    the driver ends it, or when the scheduled hours run out.
 class AppState extends ChangeNotifier {
-  AppState(this._button, {DateTime Function()? clock})
-      : _now = clock ?? DateTime.now {
+  AppState(
+    this._button, {
+    DateTime Function()? clock,
+    EventLedger? ledger,
+  })  : _ledger = ledger ?? MemoryEventLedger(),
+        _now = clock ?? DateTime.now {
     _trips = MockData.history(_now());
     _eventSub = _button.events.listen(_onButtonEvent);
     _connectionSub = _button.connection.listen((_) => notifyListeners());
   }
 
   final PassengerButtonService _button;
+  final EventLedger _ledger;
   final DateTime Function() _now;
   late final StreamSubscription<ButtonEvent> _eventSub;
   late final StreamSubscription<ButtonConnection> _connectionSub;
@@ -88,6 +95,8 @@ class AppState extends ChangeNotifier {
 
   // ------------------------------------------------------------------ shift
   Shift? _shift;
+  int? _activeShiftId;
+  int? get activeShiftId => _activeShiftId;
   int quota = 0;
   int shiftPassengers = 0;
   int shiftTripCount = 0;
@@ -111,6 +120,13 @@ class AppState extends ChangeNotifier {
   /// Starts a shift. Passenger counts reset at shift start.
   void startShift(Shift shift, int quota) {
     final now = _now();
+    final random = Random.secure();
+    final a = random.nextInt(0x7fffffff);
+    final b = random.nextInt(0x7fffffff);
+    _activeShiftId = (a * 0x40000000) + b;
+    final shiftId = _activeShiftId!;
+    unawaited(_ledger.saveShiftState(active: true, shiftId: shiftId));
+    unawaited(_button.syncShift(active: true, shiftId: shiftId));
     _shift = shift;
     this.quota = quota < 1 ? 1 : quota;
     shiftPassengers = 0;
@@ -191,6 +207,9 @@ class AppState extends ChangeNotifier {
   }
 
   void _clearShift() {
+    unawaited(_button.syncShift(active: false, shiftId: _activeShiftId ?? 0));
+    unawaited(_ledger.saveShiftState(active: false, shiftId: _activeShiftId));
+    _activeShiftId = null;
     _scheduleTimer?.cancel();
     _scheduleTimer = null;
     _shift = null;
@@ -263,6 +282,8 @@ class AppState extends ChangeNotifier {
 
   TripOrigin get tripOrigin => _tripOrigin;
   DateTime? get tripStartedAt => _tripStartedAt;
+  bool pendingShiftMismatch = false;
+  ButtonEvent? pendingMismatchEvent;
 
   /// Registers one passenger, from the physical button ([fromButton]) or the
   /// +1 button in the app. The first registration starts a trip.
@@ -356,6 +377,7 @@ class AppState extends ChangeNotifier {
   bool cameraExplained = false;
 
   Future<void> connectButton() => _button.connect();
+  PassengerButtonService get buttonService => _button;
 
   Future<void> disconnectButton() async {
     await _button.disconnect();
@@ -363,12 +385,69 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _onButtonEvent(ButtonEvent event) async {
+    final activeShiftId = _activeShiftId;
+    if (!shiftActive || activeShiftId == null) {
+      pendingMismatchEvent = event;
+      pendingShiftMismatch = true;
+      notifyListeners();
+      return;
+    }
+    if (event.shiftId != null && event.shiftId != activeShiftId) {
+      pendingShiftMismatch = true;
+      pendingMismatchEvent = event;
+      notifyListeners();
+      return;
+    }
+
+    final deviceId = event.deviceId;
+    final sequence = event.sequence;
+    final key = deviceId != null && sequence != null
+        ? '$deviceId:$sequence'
+        : event.id;
+    bool exists;
+    try {
+      exists = await _ledger.hasEvent(key);
+    } catch (_) {
+      return;
+    }
+    if (exists) {
+      await _button.acknowledge(key);
+      pendingShiftMismatch = false;
+      pendingMismatchEvent = null;
+      notifyListeners();
+      return;
+    }
+
+    if (deviceId != null && sequence != null) {
+      bool recorded;
+      try {
+        recorded = await _ledger.recordEvent(
+          key: key,
+          deviceId: deviceId,
+          sequence: sequence,
+          shiftId: event.shiftId ?? activeShiftId,
+        );
+      } catch (_) {
+        return;
+      }
+      if (!recorded) {
+        await _button.acknowledge(key);
+        return;
+      }
+    } else {
+      // Legacy or simulated event: the in-memory Set remains a compatibility
+      // guard, while SQLite is used for real BLE events.
+    }
+
     final result = registerPassenger(fromButton: true, eventId: event.id);
     // Acknowledge only once the press is recorded (or was already recorded).
     // The ESP32 shows REGISTERED on its OLED only after this.
     if (result == RegisterResult.counted ||
         result == RegisterResult.duplicate) {
-      await _button.acknowledge(event.id);
+      pendingShiftMismatch = false;
+      pendingMismatchEvent = null;
+      await _button.acknowledge(key);
+      notifyListeners();
     }
   }
 

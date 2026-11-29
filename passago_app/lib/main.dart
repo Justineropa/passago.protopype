@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'screens/welcome_screen.dart';
+import 'data/event_ledger.dart';
 import 'services/passenger_button_service.dart';
+import 'services/real_ble_button_service.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 
@@ -10,16 +12,24 @@ void main() {
 }
 
 class PassaGoApp extends StatefulWidget {
-  const PassaGoApp({super.key});
+  const PassaGoApp({
+    super.key,
+    this.buttonService,
+  });
+
+  final PassengerButtonService? buttonService;
 
   @override
   State<PassaGoApp> createState() => _PassaGoAppState();
 }
 
 class _PassaGoAppState extends State<PassaGoApp> {
-  // The simulated button is used until the real Bluetooth service exists.
-  // To switch, replace SimulatedButtonService() with the BLE implementation.
-  late final AppState _state = AppState(SimulatedButtonService());
+  late final PassengerButtonService _button =
+      widget.buttonService ?? RealBleButtonService();
+  late final AppState _state = AppState(
+        _button,
+        ledger: SqliteEventLedger(),
+      );
 
   @override
   void dispose() {

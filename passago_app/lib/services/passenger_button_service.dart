@@ -8,10 +8,29 @@ enum ButtonConnection { disconnected, connecting, connected, reconnecting }
 /// [id] must be unique for every press. The app uses it to ignore duplicates,
 /// for example when the ESP32 re-sends an event after a Bluetooth reconnect.
 class ButtonEvent {
-  const ButtonEvent({required this.id, required this.at});
+  const ButtonEvent({
+    required this.id,
+    required this.at,
+    this.deviceId,
+    this.sequence,
+    this.shiftId,
+  });
 
   final String id;
   final DateTime at;
+  final int? deviceId;
+  final int? sequence;
+  final int? shiftId;
+}
+
+class DiscoveredButtonDevice {
+  const DiscoveredButtonDevice({
+    required this.id,
+    required this.name,
+  });
+
+  final String id;
+  final String name;
 }
 
 /// The only thing the rest of the app knows about the hardware.
@@ -28,6 +47,8 @@ class ButtonEvent {
 abstract class PassengerButtonService {
   Stream<ButtonEvent> get events;
   Stream<ButtonConnection> get connection;
+  Stream<DiscoveredButtonDevice> get discoveries;
+  Stream<String> get scanErrors;
   ButtonConnection get currentConnection;
 
   /// Battery of the handlebar device in percent, or null when unknown.
@@ -35,6 +56,10 @@ abstract class PassengerButtonService {
 
   Future<void> connect();
   Future<void> disconnect();
+  Future<void> startScan({Duration timeout});
+  Future<void> stopScan();
+  Future<void> connectTo(String deviceId);
+  Future<void> syncShift({required bool active, required int shiftId});
 
   /// Tell the device that the app has recorded the event with [eventId].
   Future<void> acknowledge(String eventId);
@@ -62,6 +87,13 @@ class SimulatedButtonService implements PassengerButtonService {
 
   @override
   Stream<ButtonConnection> get connection => _connection.stream;
+  final _discoveries = StreamController<DiscoveredButtonDevice>.broadcast();
+  final _scanErrors = StreamController<String>.broadcast();
+
+  @override
+  Stream<DiscoveredButtonDevice> get discoveries => _discoveries.stream;
+  @override
+  Stream<String> get scanErrors => _scanErrors.stream;
 
   @override
   ButtonConnection get currentConnection => _current;
@@ -96,6 +128,14 @@ class SimulatedButtonService implements PassengerButtonService {
     if (_current == ButtonConnection.disconnected) return;
     _setConnection(ButtonConnection.disconnected);
   }
+  @override
+  Future<void> startScan({Duration timeout = const Duration(seconds: 15)}) async {}
+  @override
+  Future<void> stopScan() async {}
+  @override
+  Future<void> connectTo(String deviceId) async => connect();
+  @override
+  Future<void> syncShift({required bool active, required int shiftId}) async {}
 
   /// Demo helper: the link drops, then comes back after a few seconds.
   void dropConnection({Duration comeBackAfter = const Duration(seconds: 4)}) {
@@ -137,6 +177,8 @@ class SimulatedButtonService implements PassengerButtonService {
   @override
   void dispose() {
     _reconnectTimer?.cancel();
+    _discoveries.close();
+    _scanErrors.close();
     _events.close();
     _connection.close();
   }
