@@ -138,7 +138,7 @@ class PgButton extends StatelessWidget {
     this.trailingIcon,
     this.outlined = false,
     this.background = PG.plum,
-    this.height = 52,
+    this.height = 56,
   });
 
   final String label;
@@ -295,7 +295,7 @@ class PgTag extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: FontWeight.w500,
           color: color,
         ),
@@ -400,11 +400,13 @@ class PgChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.icon,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -421,14 +423,27 @@ class PgChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(PG.radiusSmall),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: selected ? PG.magenta : PG.body,
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 16,
+                  color: selected ? PG.magenta : PG.body,
+                ),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: selected ? PG.magenta : PG.body,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -456,42 +471,60 @@ Future<bool?> showConfirmDialog(
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(PG.radius),
+        borderRadius: BorderRadius.circular(12),
         side: const BorderSide(color: PG.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: PG.surfaceContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.timer_off_outlined,
+                size: 28,
+                color: PG.plum,
+              ),
+            ),
+            const SizedBox(height: 14),
             Text(
               title,
+              textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 20,
+                fontSize: 22,
                 fontWeight: FontWeight.w700,
                 color: PG.ink,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               message,
-              style: const TextStyle(fontSize: 15, height: 1.4, color: PG.body),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, height: 1.4, color: PG.body),
             ),
             if (detail != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               detail,
             ],
             const SizedBox(height: 20),
             PgButton(
-              label: safeLabel,
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-            ),
-            const SizedBox(height: 10),
-            PgButton(
               label: confirmLabel,
-              outlined: true,
+              height: 48,
               onPressed: () => Navigator.of(dialogContext).pop(true),
+            ),
+            const SizedBox(height: 8),
+            PgButton(
+              label: safeLabel,
+              outlined: true,
+              height: 48,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
             ),
           ],
         ),

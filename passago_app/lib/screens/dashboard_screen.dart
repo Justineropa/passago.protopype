@@ -84,52 +84,62 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  StatusDot(color: PG.pink),
-                  SizedBox(width: 6),
-                  Text('Active shift',
-                      style: TextStyle(fontSize: 12, color: PG.muted)),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                state.driverName,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w500,
-                  color: PG.ink,
+    return PgPanel(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    StatusDot(color: PG.magenta),
+                    SizedBox(width: 6),
+                    Text(
+                      'ACTIVE SHIFT',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.6,
+                        color: PG.magenta,
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  state.driverName,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: PG.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Body No. ${state.driverBodyNo} • '
+                  '${state.shift?.label ?? ''} shift',
+                  style: const TextStyle(fontSize: 12, color: PG.body),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            children: [
+              const Text(
+                'Break',
+                style: TextStyle(fontSize: 11, color: PG.body),
               ),
-              const SizedBox(height: 2),
-              Text(
-                'Body No. ${state.driverBodyNo} • '
-                '${state.shift?.label ?? ''} shift • '
-                'On duty ${durationLabel(state.onDuty)}',
-                style: const TextStyle(fontSize: 13, color: PG.muted),
+              Switch(
+                value: state.phase == DriverPhase.onBreak,
+                onChanged: state.setBreak,
               ),
             ],
           ),
-        ),
-        const SizedBox(width: 12),
-        Column(
-          children: [
-            const Text('Break',
-                style: TextStyle(fontSize: 12, color: PG.muted)),
-            Switch(
-              value: state.phase == DriverPhase.onBreak,
-              onChanged: state.setBreak,
-            ),
-          ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -166,41 +176,67 @@ class _DeviceCard extends StatelessWidget {
         title = 'Connection lost - reconnecting';
         subtitle = 'Passengers you count in the app are still saved.';
       case ButtonConnection.disconnected:
-        title = 'Handlebar button not connected';
-        subtitle = 'The +1 button still works without the device.';
+        title = 'Not connected - +1 button still works';
+        subtitle = 'Tap Connect to pair Bluetooth clicker.';
     }
 
     final busy = connection == ButtonConnection.connecting ||
         connection == ButtonConnection.reconnecting;
 
     return PgPanel(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       child: Row(
         children: [
-          Icon(
-            connection == ButtonConnection.connected
-                ? Icons.bluetooth_connected
-                : Icons.bluetooth_disabled,
-            color: connection == ButtonConnection.connected
-                ? PG.magenta
-                : PG.muted,
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: PG.surfaceContainer,
+              borderRadius: BorderRadius.circular(PG.radiusSmall),
+            ),
+            child: Icon(
+              connection == ButtonConnection.connected
+                  ? Icons.bluetooth_connected
+                  : Icons.bluetooth_disabled,
+              size: 18,
+              color: connection == ButtonConnection.connected
+                  ? PG.magenta
+                  : PG.muted,
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: PG.ink,
-                  ),
+                Row(
+                  children: [
+                    StatusDot(
+                      color: connection == ButtonConnection.connected
+                          ? PG.magenta
+                          : PG.muted,
+                      size: 7,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: PG.ink,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: subtitleColor),
                 ),
               ],
@@ -244,21 +280,25 @@ class _PassengerCard extends StatelessWidget {
 
     return PgPanel(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Passengers this shift',
+                'Boarded Passengers',
                 style: TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w500, color: PG.body),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: PG.body,
+                ),
               ),
-              PgTag('Not on a trip'),
+              PgTag('Not on a trip', background: PG.surfaceContainer),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
@@ -279,21 +319,20 @@ class _PassengerCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               const Text(
-                'passengers',
-                style: TextStyle(fontSize: 16, color: PG.body),
+                'pax',
+                style: TextStyle(fontSize: 18, color: PG.body),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Quota: ${state.quota}',
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w500, color: PG.ink),
+              const Text(
+                'Current quota',
+                style: TextStyle(fontSize: 12, color: PG.body),
               ),
               PgTextButton(
                 label: 'Raise quota',
@@ -306,27 +345,39 @@ class _PassengerCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 8,
-              backgroundColor: PG.surface,
-              color: PG.magenta,
+              backgroundColor: PG.surfaceContainer,
+              color: PG.pink,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            '${state.shiftPassengers} of ${state.quota} passengers',
-            style: const TextStyle(fontSize: 12, color: PG.muted),
+          const SizedBox(height: 5),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '${state.shiftPassengers} of ${state.quota} passengers',
+              style: const TextStyle(fontSize: 11, color: PG.body),
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           PgButton(
             label: '+1 passenger',
-            icon: Icons.add,
+            icon: Icons.person_add_alt_1,
             height: 56,
             onPressed: () => state.registerPassenger(fromButton: false),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Works with or without the handlebar button. Your first '
-            'passenger starts a trip.',
-            style: TextStyle(fontSize: 12, height: 1.4, color: PG.muted),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.touch_app_outlined, size: 14, color: PG.body),
+              SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  'Works with or without handlebar Bluetooth clicker',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11, color: PG.body),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -344,6 +395,13 @@ class _QueueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget body;
+    final isInQueue = state.phase == DriverPhase.inQueue;
+    final isOnBreak = state.phase == DriverPhase.onBreak;
+    final title = isInQueue
+        ? 'Waiting in queue'
+        : isOnBreak
+            ? 'On break'
+            : 'Terminal Standby';
 
     switch (state.phase) {
       case DriverPhase.inQueue:
@@ -368,7 +426,7 @@ class _QueueCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'in line of ${state.line.length} drivers',
+                    'of ${state.line.length} drivers in the dispatch line',
                     style: const TextStyle(fontSize: 14, color: PG.body),
                   ),
                 ),
@@ -376,13 +434,14 @@ class _QueueCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             if (iAmNext)
-              const PgTag('You are next',
-                  background: PG.magentaTint, color: PG.magenta)
+              const PgTag(
+                'You are next',
+                background: PG.magentaTint,
+                color: PG.magenta,
+              )
             else
               Text(
-                next == null
-                    ? ''
-                    : 'Next: ${next.name} (Body ${next.bodyNo})',
+                next == null ? '' : 'Next: ${next.name} (Body ${next.bodyNo})',
                 style: const TextStyle(fontSize: 13, color: PG.muted),
               ),
             const SizedBox(height: 14),
@@ -433,13 +492,54 @@ class _QueueCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionLabel('Terminal queue'),
-          const SizedBox(height: 2),
-          const Text(
-            MockData.terminalName,
-            style: TextStyle(fontSize: 13, color: PG.muted),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: PG.surfaceContainer,
+                  borderRadius: BorderRadius.circular(PG.radius),
+                ),
+                child: Icon(
+                  isInQueue ? Icons.format_list_numbered : Icons.wrong_location,
+                  color: PG.body,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: PG.ink,
+                      ),
+                    ),
+                    Text(
+                      isOnBreak
+                          ? 'On break at ${MockData.terminalName}'
+                          : isInQueue
+                              ? MockData.terminalName
+                              : 'Not currently in queue at '
+                                  '${MockData.terminalName}',
+                      style: const TextStyle(fontSize: 12, color: PG.body),
+                    ),
+                  ],
+                ),
+              ),
+              if (isInQueue)
+                PgTag(
+                  '${state.line.length} in line',
+                  background: PG.surfaceContainer,
+                  color: PG.body,
+                ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           body,
         ],
       ),

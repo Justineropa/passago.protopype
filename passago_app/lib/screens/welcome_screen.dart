@@ -19,93 +19,104 @@ class WelcomeScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Entrance(
                 delayMs: 40,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: PgWordmark(height: 56),
-                ),
-              ),
-              const SizedBox(height: 40),
-              const Entrance(
-                delayMs: 120,
-                child: Text(
-                  'Drive with PassaGo',
-                  style: TextStyle(
-                    fontSize: 32,
-                    height: 1.15,
-                    fontWeight: FontWeight.w700,
-                    color: PG.plum,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Entrance(
-                delayMs: 180,
-                child: Text(
-                  'Join the line at the terminal, count your passengers, and '
-                  'keep a record of every trip.',
-                  style: TextStyle(fontSize: 16, height: 1.45, color: PG.body),
+                child: Column(
+                  children: [
+                    PgWordmark(height: 56),
+                    SizedBox(height: 20),
+                    Text(
+                      'Drive with PassaGo',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 26,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                        color: PG.ink,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Drivers with fewer passengers are prioritized.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.45,
+                        color: PG.body,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 28),
               const Entrance(
-                delayMs: 260,
+                delayMs: 140,
                 child: _Feature(
-                  icon: Icons.format_list_numbered,
-                  title: 'Fair queue',
-                  text: 'See who is next. Drivers with fewer passengers are '
-                      'prioritized.',
+                  icon: Icons.balance,
+                  title: 'Fair queue system',
+                  text: 'Fair queue system for every driver.',
                 ),
               ),
+              const SizedBox(height: 12),
               const Entrance(
-                delayMs: 330,
+                delayMs: 210,
                 child: _Feature(
                   icon: Icons.schedule,
-                  title: 'AM and PM shifts',
-                  text: 'Choose your shift and set your own daily quota.',
+                  title: 'Flexible shift hours',
+                  text: 'Choose between flexible AM and PM driving shifts.',
                 ),
               ),
+              const SizedBox(height: 12),
               const Entrance(
-                delayMs: 400,
+                delayMs: 280,
                 child: _Feature(
-                  icon: Icons.receipt_long_outlined,
+                  icon: Icons.verified_outlined,
                   title: 'Trip logs',
                   text: 'Your trips and passenger counts are recorded '
                       'automatically.',
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
               Entrance(
-                delayMs: 470,
+                delayMs: 350,
                 child: Column(
                   children: [
                     PgButton(
                       label: 'Get started',
+                      trailingIcon: Icons.arrow_forward,
                       onPressed: () => _openLogin(context),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Flexible(
-                          child: Text(
-                            'Already have a Driver ID?',
-                            style: TextStyle(fontSize: 14, color: PG.body),
-                          ),
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: () => _openLogin(context),
+                      child: const Text.rich(
+                        TextSpan(
+                          text: 'Already have a Driver ID — ',
+                          style: TextStyle(color: PG.body),
+                          children: [
+                            TextSpan(
+                              text: 'Log in',
+                              style: TextStyle(
+                                color: PG.magenta,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
-                        PgTextButton(
-                          label: 'Log in',
-                          onPressed: () => _openLogin(context),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'PassaGo Driver Application',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: PG.muted),
               ),
             ],
           ),
@@ -128,20 +139,19 @@ class _Feature extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+    return PgPanel(
+      padding: const EdgeInsets.all(16),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: PG.canvas,
+              color: PG.surfaceContainer,
               borderRadius: BorderRadius.circular(PG.radius),
-              border: Border.all(color: PG.border),
             ),
-            child: Icon(icon, size: 24, color: PG.magenta),
+            child: Icon(icon, size: 22, color: PG.magenta),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -151,17 +161,17 @@ class _Feature extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                     color: PG.ink,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   text,
                   style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.35,
+                    fontSize: 12,
+                    height: 1.4,
                     color: PG.body,
                   ),
                 ),

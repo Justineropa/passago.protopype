@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/mock_data.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -44,7 +45,6 @@ class ShiftSummaryScreen extends StatelessWidget {
         : (summary.passengers / summary.quota).clamp(0.0, 1.0).toDouble();
 
     return Scaffold(
-      appBar: pgAppBar(title: 'Shift summary'),
       body: SafeArea(
         child: Column(
           children: [
@@ -52,55 +52,135 @@ class ShiftSummaryScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  const SizedBox(height: 8),
-                  Icon(
-                    summary.reason == ShiftEndReason.quotaReached
-                        ? Icons.check_circle
-                        : Icons.flag_outlined,
-                    size: 48,
-                    color: PG.magenta,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    _title,
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      color: PG.plum,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _subtitle,
-                    style: const TextStyle(
-                        fontSize: 15, height: 1.4, color: PG.body),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${summary.driverName} • Body No. ${summary.bodyNo} • '
-                    '${summary.shift.label} shift',
-                    style: const TextStyle(fontSize: 13, color: PG.muted),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const PgWordmark(height: 32),
+                      const PgTag(
+                        'Off Duty',
+                        background: PG.surfaceContainer,
+                        color: PG.body,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 20),
+                  Column(
+                    children: [
+                      Container(
+                        width: 64,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          color: PG.plum,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          summary.reason == ShiftEndReason.quotaReached
+                              ? Icons.check
+                              : Icons.flag_outlined,
+                          size: 36,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        _title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          color: PG.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _subtitle,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          height: 1.4,
+                          color: PG.body,
+                        ),
+                      ),
+                      Container(
+                        margin: const EdgeInsets.only(top: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: PG.canvas,
+                          border: Border.all(color: PG.border),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${summary.driverName} • Body No. ${summary.bodyNo} '
+                          '• ${summary.shift.label} shift • '
+                          '${MockData.terminalName}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: PG.body,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _Stat(
+                          value: '${summary.passengers}',
+                          label: 'Total passengers',
+                          icon: Icons.groups_outlined,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _Stat(
+                          value: '${summary.trips}',
+                          label: 'Completed trips',
+                          icon: Icons.alt_route,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _Stat(
+                          value: durationLabel(summary.duration),
+                          label: 'Shift duration',
+                          icon: Icons.timer_outlined,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                   PgPanel(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Quota progress',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: PG.ink,
+                            const Icon(
+                              Icons.verified_outlined,
+                              size: 18,
+                              color: PG.magenta,
+                            ),
+                            const SizedBox(width: 6),
+                            const Expanded(
+                              child: Text(
+                                'Daily target quota',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: PG.ink,
+                                ),
                               ),
                             ),
                             Text(
                               '$percent%',
                               style: const TextStyle(
-                                fontSize: 14,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: PG.magenta,
                               ),
@@ -113,52 +193,72 @@ class ShiftSummaryScreen extends StatelessWidget {
                           child: LinearProgressIndicator(
                             value: progress,
                             minHeight: 8,
-                            backgroundColor: PG.surface,
+                            backgroundColor: PG.surfaceContainer,
                             color: PG.magenta,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${summary.passengers} of ${summary.quota} '
-                          'passengers',
-                          style:
-                              const TextStyle(fontSize: 12, color: PG.muted),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${summary.passengers} of ${summary.quota} '
+                              'passengers served',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: PG.body,
+                              ),
+                            ),
+                            Text(
+                              summary.reason == ShiftEndReason.quotaReached
+                                  ? 'Quota reached'
+                                  : 'Shift complete',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: PG.magenta,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _Stat(
-                            value: '${summary.passengers}',
-                            label: 'Passengers'),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _Stat(
-                            value: '${summary.trips}', label: 'Trips'),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _Stat(
-                            value: durationLabel(summary.duration),
-                            label: 'Shift hours'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Drivers with fewer passengers are prioritized. Your '
-                    'passenger count resets when you start your next shift.',
-                    style: TextStyle(fontSize: 13, height: 1.4, color: PG.muted),
+                  const PgPanel(
+                    color: PG.surface,
+                    borderColor: PG.borderSoft,
+                    padding: EdgeInsets.all(14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 20,
+                          color: PG.magenta,
+                        ),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Drivers with fewer completed trips are '
+                            'prioritized in queue ranking for the next '
+                            'operational window.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              color: PG.body,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
             Container(
               decoration: const BoxDecoration(
+                color: PG.canvas,
                 border: Border(top: BorderSide(color: PG.border)),
               ),
               padding: const EdgeInsets.all(16),
@@ -175,28 +275,47 @@ class ShiftSummaryScreen extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
+  const _Stat({
+    required this.value,
+    required this.label,
+    required this.icon,
+  });
 
   final String value;
   final String label;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
     return PgPanel(
       padding: const EdgeInsets.all(12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          Container(
+            width: 32,
+            height: 32,
+            margin: const EdgeInsets.only(bottom: 6),
+            decoration: const BoxDecoration(
+              color: PG.surfaceContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 18, color: PG.magenta),
+          ),
           Text(
             value,
             style: const TextStyle(
-              fontSize: 20,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: PG.ink,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 12, color: PG.muted)),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 10, color: PG.body),
+          ),
         ],
       ),
     );

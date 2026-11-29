@@ -47,7 +47,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final state = AppScope.of(context);
 
     return Scaffold(
-      appBar: pgAppBar(title: 'Schedule selection', onBack: _cancel),
+      appBar: pgAppBar(title: 'Schedule Selection', onBack: _cancel),
       body: SafeArea(
         child: Column(
           children: [
@@ -60,50 +60,76 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const PgTag('Shift setup'),
+                        const Row(
+                          children: [
+                            StatusDot(color: PG.pink),
+                            SizedBox(width: 6),
+                            Text(
+                              'SHIFT SETUP',
+                              style: TextStyle(
+                                fontSize: 11,
+                                letterSpacing: 0.6,
+                                fontWeight: FontWeight.w600,
+                                color: PG.magenta,
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 10),
                         Text(
                           '${greeting(DateTime.now())}, ${state.driverName}',
                           style: const TextStyle(
-                            fontSize: 24,
+                            fontSize: 26,
                             fontWeight: FontWeight.w700,
-                            color: PG.plum,
+                            color: PG.ink,
                           ),
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Choose your shift and set your quota for today.',
+                          'Select your driving shift and passenger quota for '
+                          'today.',
                           style: TextStyle(
-                              fontSize: 15, height: 1.4, color: PG.body),
+                            fontSize: 14,
+                            height: 1.4,
+                            color: PG.body,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const Entrance(
+                  Entrance(
                     delayMs: 100,
                     child: PgPanel(
-                      padding: EdgeInsets.all(14),
+                      color: PG.surface,
+                      padding: const EdgeInsets.all(16),
                       child: Row(
                         children: [
-                          Icon(Icons.location_on_outlined, color: PG.magenta),
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: PG.surfaceContainerHighest,
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(PG.radius),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.location_on_outlined,
+                              color: PG.plum,
+                            ),
+                          ),
                           SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Terminal',
+                                Text(MockData.terminalName,
                                     style: TextStyle(
-                                        fontSize: 12, color: PG.muted)),
-                                SizedBox(height: 2),
-                                Text(
-                                  MockData.terminalName,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500,
-                                    color: PG.ink,
-                                  ),
-                                ),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: PG.ink,
+                                    )),
                               ],
                             ),
                           ),
@@ -114,7 +140,23 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   const SizedBox(height: 22),
                   const Entrance(
                     delayMs: 150,
-                    child: SectionLabel('Select your shift'),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Select Shift',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: PG.ink,
+                          ),
+                        ),
+                        Text(
+                          'Tap to pick slot',
+                          style: TextStyle(fontSize: 12, color: PG.body),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Entrance(
@@ -136,14 +178,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       onTap: () => setState(() => _selected = Shift.pm),
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  const Entrance(
-                    delayMs: 300,
-                    child: SectionLabel('Daily passenger quota'),
-                  ),
-                  const SizedBox(height: 10),
                   Entrance(
-                    delayMs: 340,
+                    delayMs: 300,
                     child: _QuotaStepper(
                       value: _quota,
                       min: _minQuota,
@@ -151,14 +187,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       onChanged: (v) => setState(() => _quota = v),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'You can raise your quota during the shift, but not '
-                    'lower it. Your shift ends when you reach it.',
-                    style: TextStyle(fontSize: 13, height: 1.4, color: PG.muted),
-                  ),
-                  const SizedBox(height: 18),
-                  const Entrance(delayMs: 400, child: _PolicyBox()),
+                  const SizedBox(height: 16),
+                  const Entrance(delayMs: 360, child: _PolicyBox()),
                 ],
               ),
             ),
@@ -172,11 +202,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   PgButton(
-                    label: 'Start ${_selected.label} shift',
+                    label: 'Start shift',
                     trailingIcon: Icons.arrow_forward,
                     onPressed: _start,
                   ),
-                  PgTextButton(label: 'Cancel and return to login', onPressed: _cancel),
+                  PgTextButton(
+                      label: 'Cancel and return to login', onPressed: _cancel),
                 ],
               ),
             ),
@@ -204,13 +235,10 @@ class _ShiftCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(PG.radius);
     return Material(
-      color: selected ? PG.tint : PG.canvas,
+      color: PG.canvas,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(
-          color: selected ? PG.magenta : PG.border,
-          width: selected ? 2 : 1,
-        ),
+        side: const BorderSide(color: PG.border),
       ),
       child: InkWell(
         borderRadius: radius,
@@ -219,24 +247,42 @@ class _ShiftCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Icon(
-                selected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-                color: selected ? PG.magenta : PG.muted,
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: selected ? PG.magenta : PG.surfaceContainerHighest,
+                  shape: BoxShape.circle,
+                  border: selected ? null : Border.all(color: PG.border),
+                ),
+                child: selected
+                    ? const Icon(Icons.check, size: 15, color: Colors.white)
+                    : null,
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${shift.label} shift',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: PG.ink,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          '${shift.label} Shift',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w500,
+                            color: PG.ink,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          shift == Shift.am
+                              ? Icons.wb_sunny_outlined
+                              : Icons.nights_stay_outlined,
+                          size: 18,
+                          color: selected ? PG.magenta : PG.body,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -249,7 +295,8 @@ class _ShiftCard extends StatelessWidget {
               const SizedBox(width: 8),
               PgTag(
                 open ? 'Available' : 'Scheduled',
-                background: open ? PG.magentaTint : PG.surface,
+                background:
+                    open ? PG.surfaceContainer : PG.surfaceContainerHigh,
                 color: open ? PG.magenta : PG.body,
               ),
             ],
@@ -275,18 +322,25 @@ class _QuotaStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget stepButton(IconData icon, String label, VoidCallback? onTap) {
+    Widget stepButton(
+      IconData icon,
+      String label,
+      VoidCallback? onTap, {
+      bool primary = false,
+    }) {
       return SizedBox(
-        width: 56,
-        height: 56,
-        child: OutlinedButton(
+        width: 48,
+        height: 48,
+        child: FilledButton(
           onPressed: onTap,
-          style: OutlinedButton.styleFrom(
+          style: FilledButton.styleFrom(
             padding: EdgeInsets.zero,
-            foregroundColor: PG.plum,
-            side: BorderSide(color: onTap == null ? PG.borderSoft : PG.plum),
+            foregroundColor: primary ? Colors.white : PG.body,
+            backgroundColor: primary ? PG.plum : PG.surfaceContainerHighest,
+            disabledForegroundColor: PG.muted,
+            disabledBackgroundColor: PG.surfaceContainerHighest,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(PG.radius),
+              borderRadius: BorderRadius.circular(PG.radiusSmall),
             ),
           ),
           child: Icon(icon, semanticLabel: label),
@@ -295,37 +349,98 @@ class _QuotaStepper extends StatelessWidget {
     }
 
     return PgPanel(
-      padding: const EdgeInsets.all(14),
-      child: Row(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          stepButton(
-            Icons.remove,
-            'Lower quota',
-            value > min ? () => onChanged(value - 1) : null,
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Daily passenger quota',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: PG.ink,
+                ),
+              ),
+              Row(
+                children: [
+                  Icon(Icons.flag_outlined, size: 16, color: PG.magenta),
+                  SizedBox(width: 4),
+                  Text(
+                    'Target',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: PG.magenta,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          Expanded(
-            child: Column(
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: PG.surface,
+              border: Border.all(color: PG.border),
+              borderRadius: BorderRadius.circular(PG.radius),
+            ),
+            child: Row(
               children: [
-                Text(
-                  '$value',
-                  style: const TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w700,
-                    color: PG.ink,
-                    height: 1.1,
+                stepButton(
+                  Icons.remove,
+                  'Lower quota',
+                  value > min ? () => onChanged(value - 1) : null,
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        '$value',
+                        style: const TextStyle(
+                          fontSize: 26,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color: PG.ink,
+                        ),
+                      ),
+                      const Text(
+                        'passengers',
+                        style: TextStyle(fontSize: 11, color: PG.body),
+                      ),
+                    ],
                   ),
                 ),
-                const Text(
-                  'passengers',
-                  style: TextStyle(fontSize: 13, color: PG.muted),
+                stepButton(
+                  Icons.add,
+                  'Raise quota',
+                  value < max ? () => onChanged(value + 1) : null,
+                  primary: true,
                 ),
               ],
             ),
           ),
-          stepButton(
-            Icons.add,
-            'Raise quota',
-            value < max ? () => onChanged(value + 1) : null,
+          const SizedBox(height: 10),
+          const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, size: 16, color: PG.body),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'You can raise your quota during the shift, but not lower '
+                  'it. Your shift ends when you reach it.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.35,
+                    color: PG.body,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -339,32 +454,40 @@ class _PolicyBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const PgPanel(
-      color: PG.tint,
-      borderColor: PG.borderSoft,
-      padding: EdgeInsets.all(14),
+      color: Color(0x66FFD8EB),
+      borderColor: PG.border,
+      padding: EdgeInsets.all(16),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, size: 22, color: PG.magenta),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: PG.magenta,
+              borderRadius: BorderRadius.all(Radius.circular(PG.radiusSmall)),
+            ),
+            child: SizedBox(
+              width: 36,
+              height: 36,
+              child: Icon(Icons.groups_outlined, size: 20, color: Colors.white),
+            ),
+          ),
           SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Fair turn policy',
+                  'Policy notice',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: PG.ink,
+                    color: PG.body,
                   ),
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Passenger counts reset at the start of each shift. Drivers '
-                  'with fewer passengers are prioritized within the same '
-                  'shift.',
-                  style: TextStyle(fontSize: 13, height: 1.4, color: PG.body),
+                  'Drivers with fewer passengers are prioritized.',
+                  style: TextStyle(fontSize: 12, height: 1.4, color: PG.body),
                 ),
               ],
             ),

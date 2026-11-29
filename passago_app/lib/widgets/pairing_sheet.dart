@@ -71,29 +71,56 @@ class _PairingSheetState extends State<_PairingSheet> {
     final Widget content;
     switch (_step) {
       case _Step.searching:
-        content = const _Status(
-          title: 'Looking for your PassaGo button...',
-          text: 'Turn the device on and keep it close to your phone.',
-          busy: true,
+        content = const Column(
+          children: [
+            _SearchRadar(),
+            SizedBox(height: 8),
+            Text(
+              'Searching for nearby devices...',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: PG.ink,
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Keep your handlebar button turned on and close to your phone.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, height: 1.4, color: PG.body),
+            ),
+          ],
         );
       case _Step.found:
         content = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Device found',
+              'Nearby devices',
               style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
                 color: PG.ink,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             PgPanel(
-              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  const Icon(Icons.bluetooth, color: PG.magenta),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDEEF7),
+                      borderRadius: BorderRadius.circular(PG.radius),
+                    ),
+                    child: const Icon(
+                      Icons.bluetooth,
+                      color: PG.magenta,
+                    ),
+                  ),
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Column(
@@ -102,19 +129,25 @@ class _PairingSheetState extends State<_PairingSheet> {
                         Text(
                           'PassaGo button',
                           style: TextStyle(
-                            fontSize: 15,
+                            fontSize: 14,
                             fontWeight: FontWeight.w500,
                             color: PG.ink,
                           ),
                         ),
-                        Text(
-                          'Ready to connect',
-                          style: TextStyle(fontSize: 12, color: PG.muted),
+                        Row(
+                          children: [
+                            StatusDot(color: Color(0xFF2E7D32), size: 6),
+                            SizedBox(width: 5),
+                            Text(
+                              'Nearby • Ready to pair',
+                              style: TextStyle(fontSize: 11, color: PG.body),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  PgTextButton(label: 'Connect', onPressed: _connect),
+                  Icon(Icons.chevron_right, color: PG.muted),
                 ],
               ),
             ),
@@ -122,30 +155,166 @@ class _PairingSheetState extends State<_PairingSheet> {
         );
       case _Step.connecting:
         content = const _Status(
-          title: 'Connecting...',
-          text: 'This takes a few seconds.',
+          title: 'Connecting to your button...',
+          text: 'Keep the device close. This may take a few seconds.',
           busy: true,
         );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AnimatedSize(
-            duration: const Duration(milliseconds: 180),
-            alignment: Alignment.topCenter,
-            child: content,
+    return Container(
+      decoration: const BoxDecoration(
+        color: PG.canvas,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+        border: Border(top: BorderSide(color: PG.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: PG.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Connect handlebar button',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: PG.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            StatusDot(
+                              color: _step == _Step.found
+                                  ? const Color(0xFF2E7D32)
+                                  : PG.magenta,
+                              size: 7,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              _step == _Step.found
+                                  ? 'Device found'
+                                  : _step == _Step.connecting
+                                      ? 'Connecting'
+                                      : 'BLE scanner active',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: PG.magenta,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close pairing',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                alignment: Alignment.topCenter,
+                child: content,
+              ),
+              const SizedBox(height: 18),
+              if (_step == _Step.found)
+                PgButton(
+                  label: 'Connect',
+                  icon: Icons.bluetooth_connected,
+                  onPressed: _connect,
+                )
+              else if (_step != _Step.connecting)
+                PgButton(
+                  label: 'Cancel',
+                  outlined: true,
+                  height: 48,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+            ],
           ),
-          const SizedBox(height: 18),
-          if (_step != _Step.connecting)
-            PgButton(
-              label: 'Cancel',
-              outlined: true,
-              onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchRadar extends StatelessWidget {
+  const _SearchRadar();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 176,
+      height: 176,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          for (final size in [176.0, 136.0, 96.0])
+            Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: const Color(0x59FFD8EB),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0x59B1048A),
+                ),
+              ),
             ),
+          Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: PG.plum,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0x80B1048A)),
+            ),
+            child: const Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.bluetooth_searching, color: Colors.white, size: 30),
+                SizedBox(height: 3),
+                Text(
+                  'PG-BTN',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                    color: PG.tint,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Positioned(
+            top: 24,
+            right: 32,
+            child: StatusDot(color: PG.magenta, size: 12),
+          ),
         ],
       ),
     );
@@ -191,7 +360,8 @@ class _Status extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 text,
-                style: const TextStyle(fontSize: 14, height: 1.4, color: PG.body),
+                style:
+                    const TextStyle(fontSize: 13, height: 1.4, color: PG.body),
               ),
             ],
           ),

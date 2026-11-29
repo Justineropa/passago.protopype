@@ -23,62 +23,71 @@ class PermissionExplainerScreen extends StatelessWidget {
     final title =
         _isBluetooth ? 'Allow Bluetooth access' : 'Allow camera access';
     final text = _isBluetooth
-        ? 'PassaGo needs the "Nearby devices" permission to find and connect '
-            'to your handlebar button. It is only used to talk to the '
-            'button.'
-        : 'PassaGo uses the camera only to scan the terminal QR code when '
-            'you join the queue. Photos are not taken or saved.';
+        ? 'PassaGo uses Bluetooth to connect to your handlebar button so you '
+            'can count passengers without touching your phone.'
+        : 'PassaGo uses your camera to scan the terminal QR code when you '
+            'join the queue.';
 
     return Scaffold(
-      appBar: pgAppBar(
-        title: _isBluetooth ? 'Bluetooth' : 'Camera',
-        showLogo: false,
-        onBack: () => Navigator.of(context).pop(false),
-      ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const SizedBox(height: 24),
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: PG.canvas,
-                  borderRadius: BorderRadius.circular(PG.radius),
-                  border: Border.all(color: PG.border),
-                ),
-                child: Icon(
-                  _isBluetooth ? Icons.bluetooth : Icons.photo_camera_outlined,
-                  size: 32,
-                  color: PG.magenta,
-                ),
+              const SizedBox(height: 8),
+              Column(
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: PG.plum,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      _isBluetooth
+                          ? Icons.bluetooth_searching
+                          : Icons.qr_code_scanner,
+                      size: 40,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w700,
+                      color: PG.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      height: 1.5,
+                      color: PG.body,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 24),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: PG.plum,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                text,
-                style: const TextStyle(fontSize: 16, height: 1.5, color: PG.body),
-              ),
-              const Spacer(),
-              PgButton(
-                label: 'Continue',
-                onPressed: () => Navigator.of(context).pop(true),
-              ),
-              const SizedBox(height: 4),
-              PgTextButton(
-                label: 'Not now',
-                onPressed: () => Navigator.of(context).pop(false),
+              Column(
+                children: [
+                  PgButton(
+                    label: 'Continue',
+                    height: 52,
+                    onPressed: () => Navigator.of(context).pop(true),
+                  ),
+                  const SizedBox(height: 4),
+                  PgTextButton(
+                    label: 'Not now',
+                    onPressed: () => Navigator.of(context).pop(false),
+                  ),
+                ],
               ),
             ],
           ),

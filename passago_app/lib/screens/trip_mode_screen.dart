@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models.dart';
 import '../services/passenger_button_service.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -27,37 +28,75 @@ class TripModeScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Row(
-              children: [
-                const StatusDot(color: PG.pink),
-                const SizedBox(width: 8),
-                const Text(
-                  'Trip in progress',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: PG.ink,
-                  ),
-                ),
-                const Spacer(),
-                Flexible(
-                  child: Text(
-                    'Body No. ${state.driverBodyNo}',
-                    style: const TextStyle(fontSize: 13, color: PG.muted),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            const _SafetyBanner(),
-            const SizedBox(height: 14),
             PgPanel(
+              color: PG.surface,
+              borderColor: PG.surface,
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Passengers on this trip',
-                    style: TextStyle(fontSize: 14, color: PG.body),
+                  Row(
+                    children: [
+                      const StatusDot(color: PG.magenta, size: 10),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'TRIP IN PROGRESS',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4,
+                          color: PG.magenta,
+                        ),
+                      ),
+                      const Spacer(),
+                      PgTag(
+                        '${state.shift?.label ?? ''} shift',
+                        background: PG.canvas,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${state.driverName}  •  Body No. ${state.driverBodyNo}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                      color: PG.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            const _SafetyBanner(),
+            const SizedBox(height: 12),
+            PgPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.groups_outlined,
+                              size: 22, color: PG.magenta),
+                          SizedBox(width: 8),
+                          Text(
+                            'Current Passengers',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: PG.body,
+                            ),
+                          ),
+                        ],
+                      ),
+                      PgTag(
+                        'Max cap: ${state.quota}',
+                        background: PG.surfaceContainer,
+                      ),
+                    ],
                   ),
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 220),
@@ -70,46 +109,61 @@ class TripModeScreen extends StatelessWidget {
                       '${state.tripPassengers}',
                       key: ValueKey<int>(state.tripPassengers),
                       style: const TextStyle(
-                        fontSize: 72,
-                        height: 1.15,
+                        fontSize: 88,
+                        height: 1.1,
                         fontWeight: FontWeight.w700,
                         color: PG.ink,
                       ),
                     ),
                   ),
-                  Text(
-                    'Shift total: ${state.shiftPassengers} of ${state.quota}',
-                    style: const TextStyle(fontSize: 13, color: PG.muted),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(PG.radiusSmall),
+                    child: LinearProgressIndicator(
+                      value: state.quota == 0
+                          ? 0
+                          : (state.shiftPassengers / state.quota)
+                              .clamp(0.0, 1.0)
+                              .toDouble(),
+                      minHeight: 8,
+                      backgroundColor: PG.surfaceContainer,
+                      color: PG.magenta,
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Icon(
-                        connected ? Icons.bluetooth_connected : Icons.touch_app,
-                        size: 16,
-                        color: PG.muted,
+                      const Text(
+                        'Capacity quota',
+                        style: TextStyle(fontSize: 11, color: PG.body),
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          connected
-                              ? 'Handlebar button connected'
-                              : 'Count passengers with +1',
-                          style:
-                              const TextStyle(fontSize: 12, color: PG.muted),
+                      Text(
+                        '${state.shiftPassengers} / ${state.quota}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: PG.magenta,
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  PgTag(
+                    connected
+                        ? 'Bluetooth handlebar clicker active'
+                        : 'Count passengers with +1',
+                    background: PG.surfaceContainer,
+                    color: PG.body,
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             PgButton(
-              label: '+1 passenger',
-              icon: Icons.add,
+              label: '+1 Passenger',
+              icon: Icons.person_add_alt_1,
               background: PG.magenta,
-              height: 88,
+              height: 72,
               onPressed: () => state.registerPassenger(fromButton: false),
             ),
             if (state.quotaReached) ...[
@@ -139,7 +193,7 @@ class TripModeScreen extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
             _HoldToEndButton(onComplete: state.endTrip),
             const SizedBox(height: 8),
             const Text(
@@ -160,7 +214,7 @@ class _SafetyBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: PG.dangerFill,
         borderRadius: BorderRadius.circular(PG.radius),
@@ -168,24 +222,42 @@ class _SafetyBanner extends StatelessWidget {
       child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.warning_amber_rounded, color: PG.dangerText),
-          SizedBox(width: 10),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Color(0x26BA1A1A),
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(
+                Icons.warning_amber_rounded,
+                color: PG.dangerText,
+              ),
+            ),
+          ),
+          SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Safety first',
+                  'SAFETY FIRST',
                   style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.4,
                     color: PG.dangerText,
                   ),
                 ),
                 SizedBox(height: 2),
                 Text(
                   'Do not use the phone while driving.',
-                  style: TextStyle(fontSize: 14, color: PG.dangerText),
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.35,
+                    color: PG.dangerText,
+                  ),
                 ),
               ],
             ),
@@ -239,9 +311,8 @@ class _HoldToEndButtonState extends State<_HoldToEndButton>
         child: Container(
           height: 64,
           decoration: BoxDecoration(
-            color: PG.canvas,
+            color: PG.plum,
             borderRadius: BorderRadius.circular(PG.radius),
-            border: Border.all(color: PG.plum, width: 1.5),
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -254,24 +325,48 @@ class _HoldToEndButtonState extends State<_HoldToEndButton>
                     child: FractionallySizedBox(
                       widthFactor: _controller.value,
                       heightFactor: 1,
-                      child: const ColoredBox(color: PG.plum),
+                      child: const ColoredBox(color: PG.magenta),
                     ),
                   ),
                 ),
               ),
               Center(
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) => Text(
-                    _controller.value > 0.5
-                        ? 'Keep holding...'
-                        : 'Press and hold to end trip',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: _controller.value > 0.5 ? Colors.white : PG.plum,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.flag_outlined,
+                      size: 22,
+                      color: PG.tint,
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, _) => Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _controller.value > 0.5
+                                ? 'Keep holding...'
+                                : 'Press and hold to end trip',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const Text(
+                            'Hold for 2 seconds to finalize',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: PG.tint,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

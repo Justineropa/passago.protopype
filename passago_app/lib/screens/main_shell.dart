@@ -28,9 +28,34 @@ class MainShell extends StatelessWidget {
       appBar: pgAppBar(
         title: _titles[state.tabIndex],
         actions: [
+          if (state.tabIndex == 2)
+            IconButton(
+              tooltip: 'Export records',
+              icon: const Icon(Icons.ios_share, size: 18),
+              style: IconButton.styleFrom(
+                foregroundColor: PG.body,
+                backgroundColor: PG.surfaceContainer,
+                minimumSize: const Size(36, 36),
+                maximumSize: const Size(36, 36),
+                padding: EdgeInsets.zero,
+                shape: const CircleBorder(),
+              ),
+              onPressed: () => showInfoSnack(
+                context,
+                'Export is not available in this prototype yet.',
+              ),
+            ),
           IconButton(
             tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined, color: PG.body),
+            icon: const Icon(Icons.settings_outlined, size: 18),
+            style: IconButton.styleFrom(
+              foregroundColor: PG.body,
+              backgroundColor: PG.surfaceContainer,
+              minimumSize: const Size(36, 36),
+              maximumSize: const Size(36, 36),
+              padding: EdgeInsets.zero,
+              shape: const CircleBorder(),
+            ),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
             ),
@@ -69,7 +94,8 @@ class MainShell extends StatelessWidget {
               label: 'Dashboard',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.format_list_numbered),
+              icon: Icon(Icons.pie_chart_outline),
+              activeIcon: Icon(Icons.pie_chart),
               label: 'Distribution',
             ),
             BottomNavigationBarItem(

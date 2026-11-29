@@ -19,6 +19,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _pinController = TextEditingController();
   bool _showPin = false;
   bool _remember = true;
+  bool _showForgotNotice = false;
 
   @override
   void initState() {
@@ -57,43 +58,69 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Entrance(
                 delayMs: 40,
-                child: Text(
-                  'Welcome back',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    color: PG.plum,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    PgWordmark(height: 36),
+                    SizedBox(height: 20),
+                    Text(
+                      'Driver Login',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
+                        color: PG.ink,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Sign in with your Driver ID and 6-digit PIN',
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.45,
+                        color: PG.body,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              const Entrance(
-                delayMs: 90,
-                child: Text(
-                  'Enter your Driver ID and 6-digit PIN to start your shift.',
-                  style: TextStyle(fontSize: 15, height: 1.45, color: PG.body),
-                ),
+              const SizedBox(height: 20),
+              Entrance(
+                delayMs: 140,
+                child: _label('Driver ID'),
               ),
-              const SizedBox(height: 28),
-              Entrance(delayMs: 140, child: _label('Driver ID')),
               const SizedBox(height: 6),
               Entrance(
                 delayMs: 160,
                 child: TextField(
                   controller: _idController,
                   textInputAction: TextInputAction.next,
-                  decoration: _decoration(hint: 'Enter your Driver ID'),
+                  decoration: _decoration(
+                    hint: 'Driver ID',
+                    suffix: const Icon(Icons.badge_outlined, color: PG.body),
+                  ),
                 ),
               ),
-              const SizedBox(height: 18),
-              Entrance(delayMs: 210, child: _label('6-digit PIN')),
+              const SizedBox(height: 16),
+              Entrance(
+                delayMs: 210,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _label('6-digit PIN'),
+                    const Text(
+                      'Numeric security code',
+                      style: TextStyle(fontSize: 11, color: PG.muted),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 6),
               Entrance(
                 delayMs: 230,
@@ -106,11 +133,19 @@ class _LoginScreenState extends State<LoginScreen> {
                     LengthLimitingTextInputFormatter(6),
                   ],
                   decoration: _decoration(
-                    hint: '000000',
+                    hint: '••••••',
                     suffix: TextButton(
                       onPressed: () => setState(() => _showPin = !_showPin),
-                      style: TextButton.styleFrom(foregroundColor: PG.magenta),
-                      child: Text(_showPin ? 'Hide' : 'Show'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: PG.body,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: Icon(
+                        _showPin
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 22,
+                      ),
                     ),
                   ),
                 ),
@@ -127,34 +162,80 @@ class _LoginScreenState extends State<LoginScreen> {
                     const Expanded(
                       child: Text(
                         'Remember this device',
-                        style: TextStyle(fontSize: 14, color: PG.body),
+                        style: TextStyle(fontSize: 13, color: PG.ink),
                       ),
                     ),
-                    PgTextButton(
-                      label: 'Forgot PIN?',
-                      onPressed: () => showInfoSnack(
-                        context,
-                        'PIN reset is not available in this prototype yet.',
+                    TextButton(
+                      onPressed: () => setState(
+                        () => _showForgotNotice = !_showForgotNotice,
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: PG.magenta,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                      ),
+                      child: const Text(
+                        'Forgot PIN?',
+                        style: TextStyle(
+                          fontSize: 13,
+                          decoration: TextDecoration.underline,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              if (_showForgotNotice) ...[
+                const SizedBox(height: 8),
+                PgPanel(
+                  color: PG.surfaceContainerHigh,
+                  borderColor: PG.surfaceContainerHigh,
+                  padding: const EdgeInsets.all(14),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline, color: PG.magenta, size: 20),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Please visit your TODA Terminal Lead with your '
+                          'driver accreditation badge to reset your 6-digit '
+                          'terminal PIN.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.4,
+                            color: PG.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
               Entrance(
                 delayMs: 330,
                 child: Column(
                   children: [
                     PgButton(
                       label: 'Log in',
+                      trailingIcon: Icons.arrow_forward,
                       onPressed: _canLogIn ? _logIn : null,
                     ),
-                    const SizedBox(height: 4),
-                    PgTextButton(
+                    const SizedBox(height: 8),
+                    PgButton(
                       label: 'Cancel and return',
+                      height: 48,
+                      outlined: true,
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              Center(
+                child: Opacity(
+                  opacity: 0.4,
+                  child: PgLogo(height: 28),
                 ),
               ),
             ],
@@ -186,9 +267,10 @@ class _LoginScreenState extends State<LoginScreen> {
       filled: true,
       fillColor: PG.canvas,
       suffixIcon: suffix,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      constraints: const BoxConstraints(minHeight: 56),
       enabledBorder: border(PG.border),
-      focusedBorder: border(PG.plum, 2),
+      focusedBorder: border(PG.plum),
     );
   }
 }
