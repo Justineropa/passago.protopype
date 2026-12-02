@@ -20,6 +20,19 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final mismatchEvent = state.pendingMismatchEvent;
+    final mismatchMessage = !state.shiftActive
+        ? 'A saved press is waiting, but there is no active shift. It remains '
+            'on the device until you choose how to handle the stored presses.'
+        : mismatchEvent?.isTripEnd == true
+            ? 'A trip-end request from shift '
+                '${mismatchEvent?.shiftId ?? 'unknown'} does not match active '
+                'shift ${state.activeShiftId}. It will not end this trip. '
+                'Discard the saved request to clear it.'
+            : 'The next saved press is from shift '
+                '${mismatchEvent?.shiftId ?? 'unknown'}, not active shift '
+                '${state.activeShiftId}. It was not counted in this shift. '
+                'Choose one action for every press currently queued on the device.';
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -31,26 +44,69 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 8),
           PgPanel(
             padding: const EdgeInsets.all(12),
-            child: Row(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  color: PG.dangerText,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'A queued button press belongs to a different shift. It '
-                    'was not counted and remains pending on the device.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: PG.body,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      color: PG.dangerText,
+                      size: 20,
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        mismatchMessage,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: PG.body,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                if (state.pendingMismatchResolutionInProgress)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: 8),
+                        Text('Updating saved presses...'),
+                      ],
+                    ),
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (mismatchEvent?.isTripEnd != true)
+                        PgTextButton(
+                          label: 'Add all saved presses to this shift',
+                          onPressed: state.shiftActive &&
+                                  state.connection == ButtonConnection.connected
+                              ? () => _confirmReassignMismatch(context, state)
+                              : null,
+                        ),
+                      PgTextButton(
+                        label: mismatchEvent?.isTripEnd == true
+                            ? 'Discard saved trip-end request'
+                            : 'Discard all saved presses',
+                        onPressed:
+                            state.connection == ButtonConnection.connected
+                                ? () => _confirmDiscardMismatch(context, state)
+                                : null,
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -68,6 +124,63 @@ class DashboardScreen extends StatelessWidget {
         const SizedBox(height: 8),
       ],
     );
+  }
+}
+
+Future<void> _confirmReassignMismatch(
+    BuildContext context, AppState state) async {
+  final confirmed = await showConfirmDialog(
+    context,
+    title: 'Add all saved presses to this shift?',
+    message: 'Every press currently stored on the device will be reassigned '
+        'to this active shift and processed as it is replayed. Presses already '
+        'recorded by the app will not be counted twice. You only confirm once.',
+    safeLabel: 'Keep presses',
+    confirmLabel: 'Add all presses',
+  );
+  if (confirmed != true) return;
+
+  try {
+    await state.reassignPendingMismatchToCurrentShift();
+  } catch (error) {
+    if (context.mounted) {
+      showInfoSnack(context, 'Could not add saved presses: $error');
+    }
+  }
+}
+
+Future<void> _confirmDiscardMismatch(
+    BuildContext context, AppState state) async {
+  final tripEndRequest = state.pendingMismatchEvent?.isTripEnd == true;
+  final confirmed = await showConfirmDialog(
+    context,
+    title: tripEndRequest
+        ? 'Discard saved trip-end request?'
+        : 'Discard all saved presses?',
+    message: tripEndRequest
+        ? 'This removes the saved trip-end request and all presses currently '
+            'queued on the device.'
+        : 'This permanently removes every press currently stored on the '
+            'device. It will not add any presses to this shift.',
+    safeLabel: tripEndRequest ? 'Keep request' : 'Keep presses',
+    confirmLabel: tripEndRequest ? 'Discard request' : 'Discard all',
+  );
+  if (confirmed != true) return;
+
+  try {
+    await state.discardAllPendingMismatch();
+    if (context.mounted) {
+      showInfoSnack(
+        context,
+        tripEndRequest
+            ? 'Pending trip-end request and presses discarded.'
+            : 'All saved presses discarded.',
+      );
+    }
+  } catch (error) {
+    if (context.mounted) {
+      showInfoSnack(context, 'Could not discard saved presses: $error');
+    }
   }
 }
 

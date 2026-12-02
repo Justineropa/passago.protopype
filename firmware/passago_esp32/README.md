@@ -34,16 +34,40 @@ format documented in the firmware source. The 18-byte passenger notification
 fits the default ATT MTU. Advertising uses the name **PassaGo button** and
 the PassaGo service UUID.
 
-When connected, a newly queued button press is notified immediately after it
-is durably stored. Pending events are replayed after notification subscription
-and reconnect; the oldest unacknowledged event is retried every two seconds.
+Button presses are stored durably on the device. When the app subscribes after
+connecting or reconnecting, the firmware sends the oldest pending event and
+waits for its app acknowledgment before sending the next one. An unacknowledged
+event is retried every two seconds, so a disconnect does not discard it; after
+an acknowledgment, the next queued event is sent immediately.
+The app's confirmed discard action sends a distinct acknowledgment for only
+the current queue head; it is removed without being counted, and later events
+remain durable until individually handled.
+For a shift mismatch, the app also offers a single confirmed action to assign
+all currently queued presses to the active shift, or to discard the entire
+queue. Reassignment rewrites the durable queue before replay resumes.
+
+During an app-synchronized trip, a short button press registers a passenger
+when released. Holding the button for two seconds instead stores a trip-end
+request and retries it over BLE until the app reports the trip ended. The
+request survives reconnects and device restarts; it is cleared if the app ends
+the trip itself or synchronizes a different shift.
 
 ## OLED status
 
-The 128x64 display uses a compact status layout with the app link, current
-shift/event state, and pending passenger count always visible. Ready, sending,
-waiting, and registered states use small non-blocking animations; button input
-and BLE processing continue while the display animates.
+The 128x64 display uses a steady status layout with the app link, current
+shift/event state, served-passengers/quota count, and pending queue count
+visible together. A hold progress bar stays on screen and fills only while the
+button is held during an active trip. Passenger acknowledgments update the
+counts without replacing the whole display with a flashing confirmation.
+If queued events cannot be counted because no shift is active or the event
+belongs to another shift, the OLED now shows that state instead of claiming it
+is sending. The app dashboard shows the queued and active shift IDs and offers a
+confirmed bulk action to add all saved presses to the active shift or discard
+all of them. The choice is confirmed once for the whole queue.
+During a trip the OLED shows the hold-to-end instruction and updates the
+two-second hold progress in the persistent bar. It also shows pending and
+completed trip-end states. The app syncs passenger and quota counts to the
+device and explains the physical button gesture on the trip screen.
 
 ## Resetting obsolete pending events
 
@@ -59,4 +83,7 @@ passenger events are confirmed obsolete.
 - Verify the exact ESP32-C3 board schematic and pinout before wiring; GPIO4,
   GPIO8, or GPIO9 may be reserved or have board-specific boot/onboard uses.
 - BLE startup continues if the OLED is absent; the firmware reports this over
-  Serial at 115200 baud.
+  Serial at 115200 baud. At boot it checks for an I2C response at `0x3C` and
+  reports the initial GPIO4 level. Button press/release durations and stored
+  event counts are logged to help distinguish a wiring/input problem from an
+  app or BLE problem.

@@ -117,6 +117,20 @@ void main() {
     expect(state.quota, 8);
   });
 
+  test('syncs passenger progress and quota to the button', () async {
+    state.startShift(Shift.am, 30);
+    await settle();
+    expect(button.synchronizedProgress.last, (passengers: 0, quota: 30));
+
+    state.registerPassenger(fromButton: false);
+    await settle();
+    expect(button.synchronizedProgress.last, (passengers: 1, quota: 30));
+
+    state.raiseQuota(35);
+    await settle();
+    expect(button.synchronizedProgress.last, (passengers: 1, quota: 35));
+  });
+
   test('a break removes the driver from the queue', () {
     state.startShift(Shift.am, 10);
     state.joinQueue();
@@ -220,6 +234,55 @@ void main() {
       expect(button.acknowledged, contains('sim-1'));
     });
 
+    test('holding the physical button ends a trip without adding a passenger',
+        () async {
+      state.startShift(Shift.am, 10);
+      button.press();
+      await settle();
+      expect(state.phase, DriverPhase.onTrip);
+      expect(state.shiftPassengers, 1);
+
+      expect(button.hold(), isTrue);
+      await settle();
+
+      expect(state.phase, DriverPhase.idle);
+      expect(state.shiftTripCount, 1);
+      expect(state.shiftPassengers, 1);
+      expect(button.synchronizedTrips.last, isFalse);
+    });
+
+    test('a short physical press during a trip adds a passenger', () async {
+      state.startShift(Shift.am, 10);
+      button.press();
+      await settle();
+
+      button.press();
+      await settle();
+
+      expect(state.phase, DriverPhase.onTrip);
+      expect(state.tripPassengers, 2);
+      expect(state.shiftPassengers, 2);
+      expect(state.shiftTripCount, 0);
+    });
+
+    test('replays a held trip-end request after reconnecting', () async {
+      state.startShift(Shift.am, 10);
+      button.press();
+      await settle();
+      await button.disconnect();
+
+      expect(button.hold(), isTrue);
+      expect(state.phase, DriverPhase.onTrip);
+
+      await button.connect();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(state.phase, DriverPhase.idle);
+      expect(state.shiftTripCount, 1);
+      expect(state.shiftPassengers, 1);
+      expect(button.synchronizedTrips.last, isFalse);
+    });
+
     test('syncs an active shift when the button connects afterward', () async {
       await button.disconnect();
       state.startShift(Shift.am, 10);
@@ -229,6 +292,91 @@ void main() {
       await settle();
 
       expect(button.synchronizedShifts.last, (active: true, shiftId: shiftId));
+    });
+
+    test('replays presses queued while disconnected after reconnecting',
+        () async {
+      state.startShift(Shift.am, 10);
+      await button.disconnect();
+
+      expect(button.press(), isTrue);
+      expect(button.press(), isTrue);
+      expect(state.shiftPassengers, 0);
+
+      await button.connect();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(state.shiftPassengers, 2);
+      expect(button.acknowledged, containsAll(['sim-1', 'sim-2']));
+    });
+
+    test('discarding a mismatched press removes only that queued press',
+        () async {
+      state.startShift(Shift.am, 10);
+      final oldShiftId = state.activeShiftId!;
+      await button.disconnect();
+      button.press(eventShiftId: oldShiftId);
+      button.press(eventShiftId: oldShiftId);
+
+      state.startShift(Shift.pm, 10);
+      await button.connect();
+      await settle();
+      expect(state.pendingShiftMismatch, isTrue);
+      expect(state.pendingMismatchEvent?.id, 'sim-1');
+
+      await state.discardPendingMismatch();
+      await settle();
+
+      expect(button.discarded, {'sim-1'});
+      expect(state.pendingShiftMismatch, isTrue);
+      expect(state.pendingMismatchEvent?.id, 'sim-2');
+      expect(state.shiftPassengers, 0);
+    });
+
+    test('reassigns all mismatched queued presses to the current shift',
+        () async {
+      state.startShift(Shift.am, 10);
+      final oldShiftId = state.activeShiftId!;
+      await button.disconnect();
+      button.press(eventShiftId: oldShiftId);
+      button.press(eventShiftId: oldShiftId);
+      button.press(eventShiftId: oldShiftId);
+
+      state.startShift(Shift.pm, 10);
+      final currentShiftId = state.activeShiftId!;
+      await button.connect();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(state.pendingShiftMismatch, isTrue);
+
+      await state.reassignPendingMismatchToCurrentShift();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(button.reassignedShiftIds, [currentShiftId]);
+      expect(state.shiftPassengers, 3);
+      expect(button.acknowledged, {'sim-1', 'sim-2', 'sim-3'});
+      expect(state.pendingShiftMismatch, isFalse);
+      expect(state.pendingMismatchEvent, isNull);
+    });
+
+    test('discards all mismatched queued presses with one action', () async {
+      state.startShift(Shift.am, 10);
+      final oldShiftId = state.activeShiftId!;
+      await button.disconnect();
+      button.press(eventShiftId: oldShiftId);
+      button.press(eventShiftId: oldShiftId);
+      button.press(eventShiftId: oldShiftId);
+
+      state.startShift(Shift.pm, 10);
+      await button.connect();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(state.pendingShiftMismatch, isTrue);
+
+      await state.discardAllPendingMismatch();
+
+      expect(button.discarded, {'sim-1', 'sim-2', 'sim-3'});
+      expect(state.shiftPassengers, 0);
+      expect(state.pendingShiftMismatch, isFalse);
+      expect(state.pendingMismatchEvent, isNull);
     });
 
     test('syncs an active shift started after the button connects', () async {
@@ -285,8 +433,8 @@ void main() {
       expect(state.shiftPassengers, 1);
 
       now = now.add(const Duration(seconds: 3));
-      expect(state.registerPassenger(fromButton: false),
-          RegisterResult.counted);
+      expect(
+          state.registerPassenger(fromButton: false), RegisterResult.counted);
       expect(state.shiftPassengers, 2);
     });
 

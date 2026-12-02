@@ -11,6 +11,11 @@ class RealBleButtonService implements PassengerButtonService {
   static const statusUuid = '7b2e0002-6d3a-4f8c-9a21-5c8d7e4b1000';
   static const eventsUuid = '7b2e0003-6d3a-4f8c-9a21-5c8d7e4b1000';
   static const commandsUuid = '7b2e0004-6d3a-4f8c-9a21-5c8d7e4b1000';
+  static const _msgReassignPending = 0x05;
+  static const _msgDiscardPending = 0x06;
+  static const _msgTripEnd = 0x07;
+  static const _msgTripSync = 0x08;
+  static const _msgShiftProgress = 0x09;
 
   final _events = StreamController<ButtonEvent>.broadcast();
   final _connection = StreamController<ButtonConnection>.broadcast();
@@ -27,6 +32,7 @@ class RealBleButtonService implements PassengerButtonService {
   bool _userDisconnected = false;
   bool _hasConnected = false;
   Future<void>? _gattSetup;
+  Future<void> _commandWriteTail = Future<void>.value();
   final Set<String> _reportedDevices = {};
 
   @override
@@ -252,7 +258,11 @@ class RealBleButtonService implements PassengerButtonService {
   }
 
   void _handleEventPacket(List<int> value) {
-    if (value.length != 18 || value[0] != 1 || value[1] != 0x01) return;
+    if (value.length != 18 ||
+        value[0] != 1 ||
+        (value[1] != 0x01 && value[1] != _msgTripEnd)) {
+      return;
+    }
     final bytes = Uint8List.fromList(value);
     final byteData = ByteData.sublistView(bytes);
     final deviceId = byteData.getUint32(2, Endian.little);
@@ -265,37 +275,144 @@ class RealBleButtonService implements PassengerButtonService {
       deviceId: deviceId,
       sequence: sequence,
       shiftId: shiftId,
+      isTripEnd: value[1] == _msgTripEnd,
     ));
   }
 
   @override
-  Future<void> acknowledge(String eventId) async {
+  Future<void> acknowledge(String eventId) =>
+      _sendAcknowledgement(eventId, 0x00);
+
+  @override
+  Future<void> discard(String eventId) => _sendAcknowledgement(
+        eventId,
+        0x02,
+        required: true,
+      );
+
+  @override
+  Future<void> reassignPendingToShift(int shiftId) {
+    if (shiftId <= 0 || shiftId > 0x7fffffffffffffff) {
+      throw RangeError.range(shiftId, 1, 0x7fffffffffffffff, 'shiftId');
+    }
+    return _sendQueueCommand(_msgReassignPending, shiftId: shiftId);
+  }
+
+  @override
+  Future<void> discardAllPending() => _sendQueueCommand(_msgDiscardPending);
+
+  Future<void> _sendQueueCommand(int type, {int? shiftId}) async {
+    final characteristic = _commandCharacteristic;
+    if (characteristic == null || _current != ButtonConnection.connected) {
+      throw StateError(
+          'Button is not connected; pending presses were not changed');
+    }
+    final packet = Uint8List(11);
+    packet[0] = 1;
+    packet[1] = type;
+    if (shiftId != null) {
+      ByteData.sublistView(packet).setUint64(2, shiftId, Endian.little);
+    }
+    await _writeCommand(packet);
+  }
+
+  Future<void> _writeCommand(Uint8List packet) {
+    final operation = _commandWriteTail.then((_) async {
+      final characteristic = _commandCharacteristic;
+      if (characteristic == null || _current != ButtonConnection.connected) {
+        throw StateError('Button disconnected before command was sent');
+      }
+      await characteristic.write(packet, timeout: 5);
+    });
+    _commandWriteTail = operation.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
+    );
+    return operation;
+  }
+
+  Future<void> _sendAcknowledgement(
+    String eventId,
+    int result, {
+    bool required = false,
+  }) async {
     final parts = eventId.split(':');
-    if (parts.length != 2) return;
+    if (parts.length != 2) {
+      if (required) throw const FormatException('Invalid button event ID');
+      return;
+    }
     final deviceId = int.tryParse(parts[0]);
     final sequence = int.tryParse(parts[1]);
     final characteristic = _commandCharacteristic;
-    if (deviceId == null || sequence == null || characteristic == null) return;
+    if (deviceId == null ||
+        sequence == null ||
+        characteristic == null ||
+        _current != ButtonConnection.connected) {
+      if (required) {
+        throw StateError(
+            'Button is not connected; pending event was not discarded');
+      }
+      return;
+    }
     final packet = Uint8List(11);
     packet[0] = 1;
     packet[1] = 0x03;
     final data = ByteData.sublistView(packet);
     data.setUint32(2, deviceId, Endian.little);
     data.setUint32(6, sequence, Endian.little);
-    packet[10] = 0x00;
-    await characteristic.write(packet, timeout: 5);
+    packet[10] = result;
+    await _writeCommand(packet);
   }
 
   @override
   Future<void> syncShift({required bool active, required int shiftId}) async {
     final characteristic = _commandCharacteristic;
-    if (characteristic == null) return;
+    if (characteristic == null || _current != ButtonConnection.connected) {
+      return;
+    }
     final packet = Uint8List(11);
     packet[0] = 1;
     packet[1] = 0x02;
     packet[2] = active ? 1 : 0;
     ByteData.sublistView(packet).setUint64(3, shiftId, Endian.little);
-    await characteristic.write(packet, timeout: 5);
+    await _writeCommand(packet);
+  }
+
+  @override
+  Future<void> syncShiftProgress({
+    required int passengers,
+    required int quota,
+  }) async {
+    if (passengers < 0 || passengers > 0xffffffff) {
+      throw RangeError.range(passengers, 0, 0xffffffff, 'passengers');
+    }
+    if (quota < 0 || quota > 0xffffffff) {
+      throw RangeError.range(quota, 0, 0xffffffff, 'quota');
+    }
+    final characteristic = _commandCharacteristic;
+    if (characteristic == null || _current != ButtonConnection.connected) {
+      return;
+    }
+    final packet = Uint8List(11);
+    packet[0] = 1;
+    packet[1] = _msgShiftProgress;
+    final data = ByteData.sublistView(packet);
+    data.setUint32(2, passengers, Endian.little);
+    data.setUint32(6, quota, Endian.little);
+    await _writeCommand(packet);
+  }
+
+  @override
+  Future<void> syncTrip({required bool active}) async {
+    final characteristic = _commandCharacteristic;
+    if (characteristic == null || _current != ButtonConnection.connected) {
+      return;
+    }
+    final packet = Uint8List(11);
+    packet[0] = 1;
+    packet[1] = _msgTripSync;
+    packet[2] = active ? 1 : 0;
+    await _writeCommand(packet);
   }
 
   @override

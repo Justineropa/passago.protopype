@@ -125,8 +125,11 @@ class AppState extends ChangeNotifier {
     final b = random.nextInt(0x7fffffff);
     _activeShiftId = (a * 0x40000000) + b;
     final shiftId = _activeShiftId!;
+    pendingMismatchResolutionInProgress = false;
+    _reassigningPendingPresses = false;
     unawaited(_ledger.saveShiftState(active: true, shiftId: shiftId));
     unawaited(_button.syncShift(active: true, shiftId: shiftId));
+    unawaited(_button.syncTrip(active: false));
     _shift = shift;
     this.quota = quota < 1 ? 1 : quota;
     shiftPassengers = 0;
@@ -135,7 +138,8 @@ class AppState extends ChangeNotifier {
     // The shift only ends by itself at its scheduled end time if the driver
     // started it inside its scheduled hours. This keeps demos from ending
     // immediately when a shift is started outside its hours.
-    _startedInsideWindow = now.hour >= shift.startHour && now.hour < shift.endHour;
+    _startedInsideWindow =
+        now.hour >= shift.startHour && now.hour < shift.endHour;
     phase = DriverPhase.idle;
     _line = MockData.sampleLine();
     _handledEventIds.clear();
@@ -149,6 +153,10 @@ class AppState extends ChangeNotifier {
       const Duration(seconds: 30),
       (_) => checkScheduledEnd(),
     );
+    unawaited(_button.syncShiftProgress(
+      passengers: shiftPassengers,
+      quota: this.quota,
+    ));
     notifyListeners();
   }
 
@@ -156,6 +164,10 @@ class AppState extends ChangeNotifier {
   bool raiseQuota(int newQuota) {
     if (!shiftActive || newQuota <= quota) return false;
     quota = newQuota;
+    unawaited(_button.syncShiftProgress(
+      passengers: shiftPassengers,
+      quota: quota,
+    ));
     notifyListeners();
     return true;
   }
@@ -178,7 +190,8 @@ class AppState extends ChangeNotifier {
     final started = _shiftStartedAt;
     final shift = _shift;
     if (!_startedInsideWindow || started == null || shift == null) return false;
-    final end = DateTime(started.year, started.month, started.day, shift.endHour);
+    final end =
+        DateTime(started.year, started.month, started.day, shift.endHour);
     return !_now().isBefore(end);
   }
 
@@ -207,7 +220,11 @@ class AppState extends ChangeNotifier {
   }
 
   void _clearShift() {
+    pendingMismatchResolutionInProgress = false;
+    _reassigningPendingPresses = false;
     unawaited(_button.syncShift(active: false, shiftId: _activeShiftId ?? 0));
+    unawaited(_button.syncTrip(active: false));
+    unawaited(_button.syncShiftProgress(passengers: 0, quota: 0));
     unawaited(_ledger.saveShiftState(active: false, shiftId: _activeShiftId));
     _activeShiftId = null;
     _scheduleTimer?.cancel();
@@ -284,6 +301,8 @@ class AppState extends ChangeNotifier {
   DateTime? get tripStartedAt => _tripStartedAt;
   bool pendingShiftMismatch = false;
   ButtonEvent? pendingMismatchEvent;
+  bool pendingMismatchResolutionInProgress = false;
+  bool _reassigningPendingPresses = false;
 
   /// Registers one passenger, from the physical button ([fromButton]) or the
   /// +1 button in the app. The first registration starts a trip.
@@ -317,12 +336,17 @@ class AppState extends ChangeNotifier {
           : TripOrigin.street;
       if (phase == DriverPhase.inQueue) dispatch(_line, _myId);
       phase = DriverPhase.onTrip;
+      unawaited(_button.syncTrip(active: true));
       _tripStartedAt = now;
       tripPassengers = 0;
     }
 
     tripPassengers++;
     shiftPassengers++;
+    unawaited(_button.syncShiftProgress(
+      passengers: shiftPassengers,
+      quota: quota,
+    ));
     notifyListeners();
     return RegisterResult.counted;
   }
@@ -350,6 +374,7 @@ class AppState extends ChangeNotifier {
     tripPassengers = 0;
     _tripStartedAt = null;
     phase = DriverPhase.idle;
+    unawaited(_button.syncTrip(active: false));
 
     if (quotaReached) {
       _endShift(ShiftEndReason.quotaReached);
@@ -377,6 +402,14 @@ class AppState extends ChangeNotifier {
         active: shiftActive,
         shiftId: _activeShiftId ?? 0,
       ));
+      unawaited(_button.syncTrip(active: phase == DriverPhase.onTrip));
+      unawaited(_button.syncShiftProgress(
+        passengers: shiftPassengers,
+        quota: quota,
+      ));
+    } else if (pendingMismatchResolutionInProgress) {
+      pendingMismatchResolutionInProgress = false;
+      _reassigningPendingPresses = false;
     }
     notifyListeners();
   }
@@ -394,8 +427,82 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> discardPendingMismatch() async {
+    final event = pendingMismatchEvent;
+    if (event == null) return;
+    final deviceId = event.deviceId;
+    final sequence = event.sequence;
+    final key =
+        deviceId != null && sequence != null ? '$deviceId:$sequence' : event.id;
+
+    await _button.discard(key);
+    if (pendingMismatchEvent?.id == event.id) {
+      pendingShiftMismatch = false;
+      pendingMismatchEvent = null;
+    }
+    notifyListeners();
+  }
+
+  Future<void> reassignPendingMismatchToCurrentShift() async {
+    final shiftId = _activeShiftId;
+    if (!shiftActive || shiftId == null) {
+      throw StateError(
+          'Start an active shift before reassigning saved presses');
+    }
+    if (pendingMismatchEvent == null) return;
+    if (pendingMismatchEvent!.isTripEnd) {
+      throw StateError(
+          'A saved trip-end request cannot be moved to another shift');
+    }
+    if (connection != ButtonConnection.connected) {
+      throw StateError('Connect the button before reassigning saved presses');
+    }
+    if (pendingMismatchResolutionInProgress) return;
+
+    pendingMismatchResolutionInProgress = true;
+    _reassigningPendingPresses = true;
+    notifyListeners();
+    try {
+      await _button.reassignPendingToShift(shiftId);
+    } catch (error) {
+      pendingMismatchResolutionInProgress = false;
+      _reassigningPendingPresses = false;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> discardAllPendingMismatch() async {
+    if (pendingMismatchEvent == null) return;
+    if (connection != ButtonConnection.connected) {
+      throw StateError('Connect the button before discarding saved presses');
+    }
+    if (pendingMismatchResolutionInProgress) return;
+
+    pendingMismatchResolutionInProgress = true;
+    notifyListeners();
+    try {
+      await _button.discardAllPending();
+      pendingShiftMismatch = false;
+      pendingMismatchEvent = null;
+      pendingMismatchResolutionInProgress = false;
+      _reassigningPendingPresses = false;
+      notifyListeners();
+    } catch (error) {
+      pendingMismatchResolutionInProgress = false;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
   Future<void> _onButtonEvent(ButtonEvent event) async {
     final activeShiftId = _activeShiftId;
+    if (pendingMismatchResolutionInProgress &&
+        (!shiftActive ||
+            activeShiftId == null ||
+            event.shiftId != activeShiftId)) {
+      return;
+    }
     if (!shiftActive || activeShiftId == null) {
       pendingMismatchEvent = event;
       pendingShiftMismatch = true;
@@ -403,17 +510,21 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (event.shiftId != null && event.shiftId != activeShiftId) {
+      if (pendingMismatchResolutionInProgress) return;
       pendingShiftMismatch = true;
       pendingMismatchEvent = event;
       notifyListeners();
       return;
     }
+    if (_reassigningPendingPresses) {
+      _reassigningPendingPresses = false;
+      pendingMismatchResolutionInProgress = false;
+    }
 
     final deviceId = event.deviceId;
     final sequence = event.sequence;
-    final key = deviceId != null && sequence != null
-        ? '$deviceId:$sequence'
-        : event.id;
+    final key =
+        deviceId != null && sequence != null ? '$deviceId:$sequence' : event.id;
     bool exists;
     try {
       exists = await _ledger.hasEvent(key);
@@ -421,7 +532,11 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (exists) {
-      await _button.acknowledge(key);
+      if (event.isTripEnd) {
+        await _button.syncTrip(active: false);
+      } else {
+        await _button.acknowledge(key);
+      }
       pendingShiftMismatch = false;
       pendingMismatchEvent = null;
       notifyListeners();
@@ -441,7 +556,11 @@ class AppState extends ChangeNotifier {
         return;
       }
       if (!recorded) {
-        await _button.acknowledge(key);
+        if (event.isTripEnd) {
+          await _button.syncTrip(active: false);
+        } else {
+          await _button.acknowledge(key);
+        }
         return;
       }
     } else {
@@ -449,9 +568,20 @@ class AppState extends ChangeNotifier {
       // guard, while SQLite is used for real BLE events.
     }
 
+    if (event.isTripEnd) {
+      pendingShiftMismatch = false;
+      pendingMismatchEvent = null;
+      if (phase == DriverPhase.onTrip) {
+        endTrip();
+      } else {
+        await _button.syncTrip(active: false);
+        notifyListeners();
+      }
+      return;
+    }
+
     final result = registerPassenger(fromButton: true, eventId: event.id);
     // Acknowledge only once the press is recorded (or was already recorded).
-    // The ESP32 shows REGISTERED on its OLED only after this.
     if (result == RegisterResult.counted ||
         result == RegisterResult.duplicate) {
       pendingShiftMismatch = false;

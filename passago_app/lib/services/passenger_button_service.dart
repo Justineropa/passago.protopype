@@ -14,6 +14,7 @@ class ButtonEvent {
     this.deviceId,
     this.sequence,
     this.shiftId,
+    this.isTripEnd = false,
   });
 
   final String id;
@@ -21,6 +22,9 @@ class ButtonEvent {
   final int? deviceId;
   final int? sequence;
   final int? shiftId;
+
+  /// A physical hold requests a trip end instead of registering a passenger.
+  final bool isTripEnd;
 }
 
 class DiscoveredButtonDevice {
@@ -43,7 +47,6 @@ class DiscoveredButtonDevice {
 ///   1. Driver presses the button -> ESP32 sends a [ButtonEvent] with a unique id.
 ///   2. The app records the passenger.
 ///   3. The app calls [acknowledge] with that id.
-///   4. The ESP32 shows REGISTERED on the OLED only after the acknowledgment.
 abstract class PassengerButtonService {
   Stream<ButtonEvent> get events;
   Stream<ButtonConnection> get connection;
@@ -61,9 +64,25 @@ abstract class PassengerButtonService {
   Future<void> stopScan();
   Future<void> connectTo(String deviceId);
   Future<void> syncShift({required bool active, required int shiftId});
+  Future<void> syncShiftProgress({
+    required int passengers,
+    required int quota,
+  });
+
+  /// Keep the device's hold-to-end gesture aligned with the app trip state.
+  Future<void> syncTrip({required bool active});
 
   /// Tell the device that the app has recorded the event with [eventId].
   Future<void> acknowledge(String eventId);
+
+  /// Remove a mismatched pending event without counting it.
+  Future<void> discard(String eventId);
+
+  /// Reassign every press currently stored on the device to [shiftId].
+  Future<void> reassignPendingToShift(int shiftId);
+
+  /// Remove every press currently stored on the device without counting them.
+  Future<void> discardAllPending();
 
   void dispose();
 }
@@ -78,11 +97,20 @@ class SimulatedButtonService implements PassengerButtonService {
   ButtonConnection _current = ButtonConnection.disconnected;
   int _sequence = 0;
   ButtonEvent? _lastEvent;
+  final List<ButtonEvent> _pendingEvents = [];
+  String? _currentlyDelivered;
+  int? _activeShiftId;
+  bool _activeShift = false;
+  bool _tripActive = false;
   Timer? _reconnectTimer;
 
   /// Ids the app has acknowledged. Useful for checking behavior in tests.
   final Set<String> acknowledged = {};
+  final Set<String> discarded = {};
+  final List<int> reassignedShiftIds = [];
   final List<({bool active, int shiftId})> synchronizedShifts = [];
+  final List<bool> synchronizedTrips = [];
+  final List<({int passengers, int quota})> synchronizedProgress = [];
 
   @override
   Stream<ButtonEvent> get events => _events.stream;
@@ -123,6 +151,7 @@ class SimulatedButtonService implements PassengerButtonService {
     // The user may have disconnected while we were "connecting".
     if (_current == ButtonConnection.connecting) {
       _setConnection(ButtonConnection.connected);
+      _deliverPending();
     }
   }
 
@@ -130,6 +159,7 @@ class SimulatedButtonService implements PassengerButtonService {
   Future<void> disconnect() async {
     _reconnectTimer?.cancel();
     if (_current == ButtonConnection.disconnected) return;
+    _currentlyDelivered = null;
     _setConnection(ButtonConnection.disconnected);
   }
 
@@ -142,29 +172,85 @@ class SimulatedButtonService implements PassengerButtonService {
   Future<void> connectTo(String deviceId) async => connect();
   @override
   Future<void> syncShift({required bool active, required int shiftId}) async {
+    _activeShift = active;
+    _activeShiftId = shiftId;
     synchronizedShifts.add((active: active, shiftId: shiftId));
+  }
+
+  @override
+  Future<void> syncShiftProgress({
+    required int passengers,
+    required int quota,
+  }) async {
+    synchronizedProgress.add((passengers: passengers, quota: quota));
+  }
+
+  @override
+  Future<void> syncTrip({required bool active}) async {
+    _tripActive = active;
+    synchronizedTrips.add(active);
+    if (!active) {
+      final deliveredWasTripEnd = _pendingEvents
+          .any((event) => event.id == _currentlyDelivered && event.isTripEnd);
+      _pendingEvents.removeWhere((event) => event.isTripEnd);
+      if (deliveredWasTripEnd) _currentlyDelivered = null;
+      _deliverPending();
+    }
   }
 
   /// Demo helper: the link drops, then comes back after a few seconds.
   void dropConnection({Duration comeBackAfter = const Duration(seconds: 4)}) {
     if (_current != ButtonConnection.connected) return;
+    _currentlyDelivered = null;
     _setConnection(ButtonConnection.reconnecting);
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(comeBackAfter, () {
       if (_current == ButtonConnection.reconnecting) {
         _setConnection(ButtonConnection.connected);
+        _deliverPending();
       }
     });
   }
 
-  /// Pretend the driver pressed the physical button.
-  /// Returns false if the device is not connected (nothing is sent).
-  bool press() {
-    if (_current != ButtonConnection.connected) return false;
-    _sequence++;
-    final event = ButtonEvent(id: 'sim-$_sequence', at: DateTime.now());
-    _lastEvent = event;
+  void _deliverPending() {
+    if (_current != ButtonConnection.connected || _pendingEvents.isEmpty) {
+      return;
+    }
+    final event = _pendingEvents.first;
+    if (_currentlyDelivered == event.id) return;
+    _currentlyDelivered = event.id;
     _events.add(event);
+  }
+
+  /// Pretend the driver pressed the physical button. Offline presses are held
+  /// until the next connection, matching the device's durable event queue.
+  bool press({int? eventShiftId}) {
+    _sequence++;
+    final event = ButtonEvent(
+      id: 'sim-$_sequence',
+      at: DateTime.now(),
+      shiftId: eventShiftId ?? (_activeShift ? _activeShiftId : null),
+    );
+    _lastEvent = event;
+    _pendingEvents.add(event);
+    _deliverPending();
+    return true;
+  }
+
+  /// Simulate holding the button: in a trip this requests a trip end.
+  bool hold() {
+    if (!_tripActive) return press();
+    _sequence++;
+    final event = ButtonEvent(
+      id: 'sim-$_sequence',
+      at: DateTime.now(),
+      shiftId: _activeShiftId,
+      isTripEnd: true,
+    );
+    _lastEvent = event;
+    _pendingEvents.add(event);
+    _tripActive = false;
+    _deliverPending();
     return true;
   }
 
@@ -180,6 +266,43 @@ class SimulatedButtonService implements PassengerButtonService {
   @override
   Future<void> acknowledge(String eventId) async {
     acknowledged.add(eventId);
+    _pendingEvents.removeWhere((event) => event.id == eventId);
+    if (_currentlyDelivered == eventId) _currentlyDelivered = null;
+    _deliverPending();
+  }
+
+  @override
+  Future<void> discard(String eventId) async {
+    discarded.add(eventId);
+    _pendingEvents.removeWhere((event) => event.id == eventId);
+    if (_currentlyDelivered == eventId) _currentlyDelivered = null;
+    _deliverPending();
+  }
+
+  @override
+  Future<void> reassignPendingToShift(int shiftId) async {
+    reassignedShiftIds.add(shiftId);
+    for (var i = 0; i < _pendingEvents.length; i++) {
+      final event = _pendingEvents[i];
+      if (event.isTripEnd) continue;
+      _pendingEvents[i] = ButtonEvent(
+        id: event.id,
+        at: event.at,
+        deviceId: event.deviceId,
+        sequence: event.sequence,
+        shiftId: shiftId,
+        isTripEnd: event.isTripEnd,
+      );
+    }
+    _currentlyDelivered = null;
+    _deliverPending();
+  }
+
+  @override
+  Future<void> discardAllPending() async {
+    discarded.addAll(_pendingEvents.map((event) => event.id));
+    _pendingEvents.clear();
+    _currentlyDelivered = null;
   }
 
   @override

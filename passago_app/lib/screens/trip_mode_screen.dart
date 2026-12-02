@@ -150,11 +150,21 @@ class TripModeScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   PgTag(
                     connected
-                        ? 'Bluetooth handlebar clicker active'
+                        ? 'Bluetooth handlebar button active'
                         : 'Count passengers with +1',
                     background: PG.surfaceContainer,
                     color: PG.body,
                   ),
+                  if (connected)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Short press adds a passenger. Hold the handlebar '
+                        'button for 2 seconds to end the trip.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: PG.body),
+                      ),
+                    ),
                 ],
               ),
             ),
