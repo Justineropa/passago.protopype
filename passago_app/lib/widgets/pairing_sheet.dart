@@ -199,7 +199,7 @@ class _PairingSheetState extends State<_PairingSheet> {
     final Widget content;
     switch (_step) {
       case _Step.searching:
-        content = const Column(
+        content = Column(
           children: [
             _SearchRadar(),
             SizedBox(height: 8),
@@ -209,14 +209,15 @@ class _PairingSheetState extends State<_PairingSheet> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
-                color: PG.ink,
+                color: context.pg.ink,
               ),
             ),
             SizedBox(height: 4),
             Text(
               'Keep your handlebar button turned on and close to your phone.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, height: 1.4, color: PG.body),
+              style:
+                  TextStyle(fontSize: 12, height: 1.4, color: context.pg.body),
             ),
           ],
         );
@@ -250,12 +251,12 @@ class _PairingSheetState extends State<_PairingSheet> {
         content = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Nearby devices',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: PG.ink,
+                color: context.pg.ink,
               ),
             ),
             const SizedBox(height: 8),
@@ -267,12 +268,12 @@ class _PairingSheetState extends State<_PairingSheet> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFDEEF7),
+                      color: context.pg.tint,
                       borderRadius: BorderRadius.circular(PG.radius),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.bluetooth,
-                      color: PG.magenta,
+                      color: context.pg.magenta,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -285,23 +286,24 @@ class _PairingSheetState extends State<_PairingSheet> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: PG.ink,
+                            color: context.pg.ink,
                           ),
                         ),
                         Row(
                           children: [
-                            StatusDot(color: Color(0xFF2E7D32), size: 6),
+                            StatusDot(color: context.pg.magenta, size: 6),
                             SizedBox(width: 5),
                             Text(
                               'Nearby • Ready to pair',
-                              style: TextStyle(fontSize: 11, color: PG.body),
+                              style: TextStyle(
+                                  fontSize: 11, color: context.pg.body),
                             ),
                           ],
                         ),
                       ],
                     ),
                   ),
-                  Icon(Icons.chevron_right, color: PG.muted),
+                  Icon(Icons.chevron_right, color: context.pg.muted),
                 ],
               ),
             ),
@@ -316,10 +318,10 @@ class _PairingSheetState extends State<_PairingSheet> {
     }
 
     return Container(
-      decoration: const BoxDecoration(
-        color: PG.canvas,
+      decoration: BoxDecoration(
+        color: context.pg.canvas,
         borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-        border: Border(top: BorderSide(color: PG.border)),
+        border: Border(top: BorderSide(color: context.pg.border)),
       ),
       child: SafeArea(
         top: false,
@@ -334,7 +336,7 @@ class _PairingSheetState extends State<_PairingSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: PG.surfaceContainerHighest,
+                    color: context.pg.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -346,21 +348,19 @@ class _PairingSheetState extends State<_PairingSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Connect handlebar button',
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
-                            color: PG.ink,
+                            color: context.pg.ink,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Row(
                           children: [
                             StatusDot(
-                              color: _step == _Step.found
-                                  ? const Color(0xFF2E7D32)
-                                  : PG.magenta,
+                              color: context.pg.magenta,
                               size: 7,
                             ),
                             const SizedBox(width: 6),
@@ -370,10 +370,10 @@ class _PairingSheetState extends State<_PairingSheet> {
                                   : _step == _Step.connecting
                                       ? 'Connecting'
                                       : 'BLE scanner active',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
-                                color: PG.magenta,
+                                color: context.pg.magenta,
                               ),
                             ),
                           ],
@@ -441,10 +441,10 @@ class _SearchRadar extends StatelessWidget {
               width: size,
               height: size,
               decoration: BoxDecoration(
-                color: const Color(0x59FFD8EB),
+                color: context.pg.tint.withOpacity(0.35),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0x59B1048A),
+                  color: context.pg.magenta.withOpacity(0.35),
                 ),
               ),
             ),
@@ -452,14 +452,18 @@ class _SearchRadar extends StatelessWidget {
             width: 88,
             height: 88,
             decoration: BoxDecoration(
-              color: PG.plum,
+              color: context.pg.plum,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0x80B1048A)),
+              border: Border.all(color: context.pg.magenta.withOpacity(0.5)),
             ),
-            child: const Column(
+            child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.bluetooth_searching, color: Colors.white, size: 30),
+                Icon(
+                  Icons.bluetooth_searching,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                  size: 30,
+                ),
                 SizedBox(height: 3),
                 Text(
                   'PG-BTN',
@@ -467,16 +471,16 @@ class _SearchRadar extends StatelessWidget {
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1,
-                    color: PG.tint,
+                    color: context.pg.tint,
                   ),
                 ),
               ],
             ),
           ),
-          const Positioned(
+          Positioned(
             top: 24,
             right: 32,
-            child: StatusDot(color: PG.magenta, size: 12),
+            child: StatusDot(color: context.pg.magenta, size: 12),
           ),
         ],
       ),
@@ -497,14 +501,14 @@ class _Status extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (busy)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 2, right: 14),
             child: SizedBox(
               width: 22,
               height: 22,
               child: CircularProgressIndicator(
                 strokeWidth: 2.5,
-                color: PG.magenta,
+                color: context.pg.magenta,
               ),
             ),
           ),
@@ -514,17 +518,17 @@ class _Status extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w500,
-                  color: PG.ink,
+                  color: context.pg.ink,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 text,
-                style:
-                    const TextStyle(fontSize: 13, height: 1.4, color: PG.body),
+                style: TextStyle(
+                    fontSize: 13, height: 1.4, color: context.pg.body),
               ),
             ],
           ),

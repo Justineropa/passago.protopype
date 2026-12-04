@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PassaGo - Dashboard (Press Saved - Waiting for App)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#334e21",
+            "on-tertiary": "#ffffff",
+            "tertiary-container": "#0d2500",
+            "surface-container-low": "#f5f3f0",
+            "background": "#fbf9f6",
+            "primary-fixed": "#ffd8ec",
+            "error": "#ba1a1a",
+            "surface-container": "#efeeeb",
+            "surface": "#fbf9f6",
+            "secondary-fixed-dim": "#ffb0cd",
+            "on-secondary-container": "#fffbff",
+            "on-primary": "#ffffff",
+            "on-surface": "#1b1c1a",
+            "on-primary-container": "#bc6e9f",
+            "secondary-fixed": "#ffd9e4",
+            "surface-bright": "#fbf9f6",
+            "tertiary-fixed": "#ccedb0",
+            "surface-tint": "#8d4674",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#3e0021",
+            "on-error-container": "#93000a",
+            "on-tertiary-container": "#72905b",
+            "on-primary-fixed": "#3b002d",
+            "outline-variant": "#d5c1ca",
+            "outline": "#83737a",
+            "surface-dim": "#dbdad7",
+            "secondary-container": "#dd1586",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "surface-variant": "#e4e2df",
+            "primary-container": "#410332",
+            "primary": "#180011",
+            "surface-container-high": "#eae8e5",
+            "tertiary-fixed-dim": "#b0d096",
+            "inverse-surface": "#30312f",
+            "surface-container-highest": "#e4e2df",
+            "on-secondary-fixed-variant": "#8d0052",
+            "on-background": "#1b1c1a",
+            "primary-fixed-dim": "#ffaede",
+            "secondary": "#b3006a",
+            "on-tertiary-fixed": "#0b2000",
+            "on-primary-fixed-variant": "#712e5c",
+            "inverse-primary": "#ffaede",
+            "tertiary": "#020a00",
+            "on-surface-variant": "#51434a",
+            "inverse-on-surface": "#f2f0ed"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "space-xl": "2rem",
+            "margin": "1rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "headline-md": [
+              "Roboto"
+            ],
+            "title-lg": [
+              "Roboto"
+            ],
+            "title-md": [
+              "Roboto"
+            ],
+            "headline-sm": [
+              "Roboto"
+            ],
+            "body-sm": [
+              "Roboto"
+            ],
+            "body-lg": [
+              "Roboto"
+            ],
+            "body-md": [
+              "Roboto"
+            ],
+            "label-lg": [
+              "Roboto"
+            ],
+            "headline-lg-mobile": [
+              "Roboto"
+            ],
+            "label-md": [
+              "Roboto"
+            ],
+            "label-sm": [
+              "Roboto"
+            ],
+            "headline-lg": [
+              "Roboto"
+            ]
+          },
+          "fontSize": {
+            "headline-md": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "fontWeight": "700"
+              }
+            ],
+            "title-lg": [
+              "18px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "600"
+              }
+            ],
+            "title-md": [
+              "16px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-sm": [
+              "20px",
+              {
+                "lineHeight": "28px",
+                "fontWeight": "600"
+              }
+            ],
+            "body-sm": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "400"
+              }
+            ],
+            "body-lg": [
+              "16px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "400"
+              }
+            ],
+            "body-md": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "label-lg": [
+              "15px",
+              {
+                "lineHeight": "20px",
+                "letterSpacing": "0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-lg-mobile": [
+              "28px",
+              {
+                "lineHeight": "36px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "700"
+              }
+            ],
+            "label-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "letterSpacing": "0.02em",
+                "fontWeight": "500"
+              }
+            ],
+            "label-sm": [
+              "11px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.03em",
+                "fontWeight": "500"
+              }
+            ],
+            "headline-lg": [
+              "36px",
+              {
+                "lineHeight": "44px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "700"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-background dark:bg-primary text-on-background dark:text-inverse-on-surface font-body-md text-body-md min-h-screen flex flex-col antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 w-full bg-surface-container-lowest dark:bg-inverse-surface flex justify-between items-center px-4 h-16">
+<div class="flex items-center gap-3">
+<img alt="PassaGo Logo" class="w-9 h-9 rounded-lg object-contain bg-surface-container-low dark:bg-surface-variant p-0.5" src="https://lh3.googleusercontent.com/aida/ALJJyrC5bAq39XaljXpC4NZ1Xiw2gFiBw-Dr5RSsi4PRpAXbY1Zb_Xz0Gw0BsT7__xsR7OJYll8vuWjXqJ2tes56ZaMPafvPhk5tKP_M7vGqrSwepDfmQaPLuxyMUwwgSMgPfrcDC6P5aIaEs2oJC6gv6LRgFnNp5Uk0xUtdgYRKn6ID00NpTDrClhlP-flNLd2011bpheTRv_8JJAZAvQBy2zkvU3WywwznUPk-Lkrzx4g"/>
+<span class="font-title-lg text-title-lg font-bold tracking-tight text-primary dark:text-inverse-primary">PassaGo</span>
+</div>
+<div class="flex items-center gap-2">
+<button aria-label="Toggle theme" class="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150 ease-out" id="theme-toggle" type="button">
+<span class="material-symbols-outlined" data-icon="dark_mode" id="theme-icon">dark_mode</span>
+</button>
+<button aria-label="Settings" class="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150 ease-out" type="button">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 w-full max-w-md mx-auto px-4 pt-4 pb-28 flex flex-col gap-4">
+<!-- Driver Card -->
+<section class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-full bg-primary-fixed dark:bg-primary-container flex items-center justify-center text-on-primary-fixed dark:text-inverse-primary shrink-0">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+</div>
+<div>
+<h1 class="font-title-lg text-title-lg text-on-surface dark:text-inverse-on-surface">Driver name • Body No. 000</h1>
+<p class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[18px]" data-icon="location_on">location_on</span>
+<span>Terminal name</span>
+</p>
+</div>
+</div>
+</div>
+<!-- Status Pills -->
+<div class="flex flex-wrap items-center gap-2 pt-1">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container dark:bg-surface-variant text-on-surface-variant dark:text-on-surface font-label-md text-label-md">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+          Offline
+        </span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-secondary-fixed dark:bg-secondary text-on-secondary-fixed-variant dark:text-on-secondary font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]" data-icon="schedule">schedule</span>
+          Waiting Sync
+        </span>
+</div>
+</section>
+<!-- ESP32 Clicker Status Row (Press Saved - Waiting for App) -->
+<section class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-12 h-12 rounded-xl bg-secondary-fixed dark:bg-secondary text-on-secondary-fixed-variant dark:text-on-secondary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined" data-icon="cloud_off">cloud_off</span>
+</div>
+<div class="min-w-0">
+<p class="font-title-md text-title-md text-on-surface dark:text-inverse-on-surface truncate">Press saved — Waiting for app</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant dark:text-surface-variant mt-0.5">1 pending event will sync automatically</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-secondary dark:text-secondary-fixed-dim shrink-0" data-icon="sync">sync</span>
+</section>
+<!-- Priority Position Card -->
+<section class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 flex items-center justify-between gap-4">
+<div>
+<p class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant">Priority Position</p>
+<p class="font-headline-lg-mobile text-headline-lg-mobile text-primary dark:text-inverse-primary mt-1">#-- <span class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant font-normal">of -- available</span></p>
+</div>
+<div class="w-12 h-12 rounded-xl bg-surface-container-low dark:bg-surface-variant flex items-center justify-center text-on-surface-variant dark:text-on-surface shrink-0">
+<span class="material-symbols-outlined" data-icon="format_list_numbered">format_list_numbered</span>
+</div>
+</section>
+<!-- Today's Summary Bento Grid -->
+<section class="flex flex-col gap-2">
+<h2 class="font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant px-1">Today's summary</h2>
+<div class="grid grid-cols-3 gap-3">
+<div class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-3 flex flex-col items-center justify-center text-center">
+<span class="font-headline-md text-headline-md text-on-surface dark:text-inverse-on-surface">0</span>
+<span class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant mt-1">Trips</span>
+</div>
+<div class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-3 flex flex-col items-center justify-center text-center">
+<span class="font-headline-md text-headline-md text-on-surface dark:text-inverse-on-surface">0</span>
+<span class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant mt-1">Passengers</span>
+</div>
+<div class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-3 flex flex-col items-center justify-center text-center">
+<span class="font-headline-md text-headline-md text-on-surface dark:text-inverse-on-surface">--</span>
+<span class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant mt-1">Fares</span>
+</div>
+</div>
+</section>
+<!-- Primary Action Button -->
+<div class="pt-2">
+<button class="w-full min-h-[52px] px-4 py-3 rounded-xl bg-primary-container dark:bg-secondary-container text-on-primary dark:text-on-secondary-container font-label-lg text-label-lg flex items-center justify-center gap-2 active:scale-95 transition-all duration-150 ease-out" type="button">
+<span class="material-symbols-outlined" data-icon="qr_code_scanner">qr_code_scanner</span>
+<span>Join Queue / Scan Terminal QR</span>
+</button>
+</div>
+</main>
+<!-- BottomNavBar -->
+<nav aria-label="Primary Navigation" class="fixed bottom-0 left-0 w-full z-50 bg-surface-container-lowest dark:bg-inverse-surface flex justify-around items-center px-2 py-2">
+<a aria-current="page" class="flex flex-col items-center justify-center bg-secondary-container dark:bg-secondary text-on-secondary-container dark:text-on-secondary rounded-xl px-4 py-2 min-h-[48px] min-w-[48px] active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span class="font-label-md text-label-md mt-0.5">Dashboard</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-2 min-h-[48px] min-w-[48px] rounded-xl hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined" data-icon="alt_route">alt_route</span>
+<span class="font-label-md text-label-md mt-0.5">Distribution</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-2 min-h-[48px] min-w-[48px] rounded-xl hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined" data-icon="receipt_long">receipt_long</span>
+<span class="font-label-md text-label-md mt-0.5">Trips</span>
+</a>
+</nav>
+<script>
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
+    const htmlEl = document.documentElement;
+
+    themeToggle.addEventListener('click', () => {
+      htmlEl.classList.toggle('dark');
+      const isDark = htmlEl.classList.contains('dark');
+      themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      themeIcon.setAttribute('data-icon', isDark ? 'light_mode' : 'dark_mode');
+    });
+  </script>
+</body></html>

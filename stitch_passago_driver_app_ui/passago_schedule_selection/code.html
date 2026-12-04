@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PassaGo - Schedule Selection</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-container": "#dd1586",
+            "on-tertiary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-container": "#fffbff",
+            "secondary-fixed": "#ffd9e4",
+            "outline": "#83737a",
+            "inverse-primary": "#ffaede",
+            "secondary": "#b3006a",
+            "primary": "#180011",
+            "surface-container-highest": "#e4e2df",
+            "surface-bright": "#fbf9f6",
+            "surface-container-high": "#eae8e5",
+            "tertiary-fixed-dim": "#b0d096",
+            "primary-container": "#410332",
+            "surface-container": "#efeeeb",
+            "on-primary-fixed-variant": "#712e5c",
+            "background": "#fbf9f6",
+            "secondary-fixed-dim": "#ffb0cd",
+            "on-tertiary-fixed": "#0b2000",
+            "on-tertiary-fixed-variant": "#334e21",
+            "on-background": "#1b1c1a",
+            "surface-tint": "#8d4674",
+            "inverse-surface": "#30312f",
+            "on-secondary-fixed": "#3e0021",
+            "error-container": "#ffdad6",
+            "on-primary-container": "#bc6e9f",
+            "on-secondary": "#ffffff",
+            "tertiary-fixed": "#ccedb0",
+            "primary-fixed-dim": "#ffaede",
+            "on-surface-variant": "#51434a",
+            "primary-fixed": "#ffd8ec",
+            "inverse-on-surface": "#f2f0ed",
+            "surface": "#fbf9f6",
+            "on-primary-fixed": "#3b002d",
+            "error": "#ba1a1a",
+            "outline-variant": "#d5c1ca",
+            "surface-variant": "#e4e2df",
+            "on-surface": "#1b1c1a",
+            "on-tertiary-container": "#72905b",
+            "on-error": "#ffffff",
+            "surface-dim": "#dbdad7",
+            "on-error-container": "#93000a",
+            "surface-container-low": "#f5f3f0",
+            "tertiary-container": "#0d2500",
+            "tertiary": "#020a00",
+            "on-primary": "#ffffff",
+            "on-secondary-fixed-variant": "#8d0052"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Roboto"],
+            "headline-sm": ["Roboto"],
+            "body-md": ["Roboto"],
+            "label-lg": ["Roboto"],
+            "title-lg": ["Roboto"],
+            "label-md": ["Roboto"],
+            "title-md": ["Roboto"],
+            "body-sm": ["Roboto"],
+            "headline-lg-mobile": ["Roboto"],
+            "label-sm": ["Roboto"],
+            "body-lg": ["Roboto"],
+            "headline-md": ["Roboto"]
+          },
+          "fontSize": {
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-lg": ["15px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background dark:bg-primary dark:text-inverse-on-surface min-h-screen flex flex-col font-body-md">
+<!-- Top App Bar -->
+<header class="sticky top-0 z-40 w-full bg-surface-container-lowest dark:bg-inverse-surface shadow-sm">
+<div class="flex items-center justify-between px-4 h-16 max-w-md mx-auto">
+<button aria-label="Back" class="min-h-[48px] min-w-[48px] -ml-2 flex items-center justify-center rounded-xl text-primary dark:text-inverse-primary hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<span class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant tracking-wider">STEP 2 OF 2</span>
+<div class="w-[48px]"></div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 w-full max-w-md mx-auto px-4 pt-6 pb-28 flex flex-col gap-6">
+<!-- Greeting -->
+<section>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-primary dark:text-inverse-on-surface">
+        Good morning, Driver
+      </h1>
+</section>
+<!-- Assigned Terminal Card -->
+<section class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed dark:bg-primary-container flex items-center justify-center shrink-0 text-primary dark:text-inverse-primary">
+<span class="material-symbols-outlined">location_on</span>
+</div>
+<div class="min-w-0">
+<p class="font-body-sm text-body-sm text-on-surface-variant dark:text-surface-variant">Assigned terminal</p>
+<p class="font-title-md text-title-md text-on-surface dark:text-inverse-on-surface truncate">Terminal name</p>
+</div>
+</div>
+<button class="min-h-[48px] px-4 rounded-xl border border-outline-variant dark:border-outline font-label-lg text-label-lg text-primary dark:text-inverse-primary hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out shrink-0" type="button">
+        Change
+      </button>
+</section>
+<!-- Available Shifts Section -->
+<section class="flex flex-col gap-3">
+<h2 class="font-title-lg text-title-lg text-on-surface dark:text-inverse-on-surface">Available shifts</h2>
+<div aria-label="Available shifts" class="flex flex-col gap-3" role="radiogroup">
+<!-- AM Shift Card -->
+<button aria-checked="true" class="shift-card text-left w-full bg-surface-container-lowest dark:bg-inverse-surface border-2 border-secondary dark:border-secondary-container rounded-xl p-4 flex flex-col gap-4 active:scale-[0.99] transition-all duration-150 ease-out" data-shift="am" role="radio" type="button">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-3">
+<div class="w-11 h-11 rounded-lg bg-secondary-fixed dark:bg-secondary text-on-secondary-fixed dark:text-on-secondary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">wb_sunny</span>
+</div>
+<div>
+<p class="font-title-lg text-title-lg text-on-surface dark:text-inverse-on-surface">AM Shift</p>
+<p class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant">5:00 AM - 1:00 PM</p>
+</div>
+</div>
+<span class="shift-check material-symbols-outlined text-secondary dark:text-secondary-container" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="grid grid-cols-3 gap-2 pt-3 border-t border-outline-variant dark:border-outline">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant">Drivers</p>
+<p class="font-title-md text-title-md text-on-surface dark:text-inverse-on-surface">--</p>
+</div>
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant">Peak</p>
+<p class="font-title-md text-title-md text-on-surface dark:text-inverse-on-surface">--</p>
+</div>
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant">Avg pax</p>
+<p class="font-title-md text-title-md text-on-surface dark:text-inverse-on-surface">--</p>
+</div>
+</div>
+</button>
+<!-- PM Shift Card -->
+<button aria-checked="false" class="shift-card text-left w-full bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 flex flex-col gap-4 active:scale-[0.99] transition-all duration-150 ease-out" data-shift="pm" role="radio" type="button">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-3">
+<div class="w-11 h-11 rounded-lg bg-surface-container dark:bg-surface-variant text-on-surface-variant dark:text-inverse-on-surface flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">nights_stay</span>
+</div>
+<div>
+<p class="font-title-lg text-title-lg text-on-surface dark:text-inverse-on-surface">PM Shift</p>
+<p class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant">1:00 PM - 9:30 PM</p>
+</div>
+</div>
+<span class="shift-check material-symbols-outlined text-outline-variant dark:text-outline hidden">check_circle</span>
+</div>
+<div class="grid grid-cols-3 gap-2 pt-3 border-t border-outline-variant dark:border-outline">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant">Drivers</p>
+<p class="font-title-md text-title-md text-on-surface dark:text-inverse-on-surface">--</p>
+</div>
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant">Peak</p>
+<p class="font-title-md text-title-md text-on-surface dark:text-inverse-on-surface">--</p>
+</div>
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant">Avg pax</p>
+<p class="font-title-md text-title-md text-on-surface dark:text-inverse-on-surface">--</p>
+</div>
+</div>
+</button>
+</div>
+</section>
+<!-- Daily Passenger Quota Stepper Card -->
+<section class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 flex flex-col gap-3">
+<div class="flex items-center justify-between gap-4">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface dark:text-inverse-on-surface">Daily passenger quota</h2>
+<p class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant mt-0.5" id="quota-display">0 passengers</p>
+</div>
+<div class="flex items-center gap-2">
+<button aria-label="Decrease passenger quota" class="min-h-[48px] min-w-[48px] rounded-xl border border-outline-variant dark:border-outline flex items-center justify-center text-primary dark:text-inverse-primary hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" id="quota-dec" type="button">
+<span class="material-symbols-outlined">remove</span>
+</button>
+<button aria-label="Increase passenger quota" class="min-h-[48px] min-w-[48px] rounded-xl border border-outline-variant dark:border-outline flex items-center justify-center text-primary dark:text-inverse-primary hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" id="quota-inc" type="button">
+<span class="material-symbols-outlined">add</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Policy Note -->
+<section class="bg-surface-container-low dark:bg-inverse-surface rounded-xl p-4 flex items-start gap-3">
+<span class="material-symbols-outlined text-on-surface-variant dark:text-surface-variant shrink-0 mt-0.5">info</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant dark:text-surface-variant">
+        Passenger counts reset at the start of each shift. Drivers with fewer passengers served are offered the next passengers first.
+      </p>
+</section>
+</main>
+<!-- Bottom Action Bar -->
+<footer class="fixed bottom-0 left-0 right-0 bg-surface-container-lowest dark:bg-inverse-surface p-4 shadow-[0_-4px_12px_rgba(20,13,18,0.06)]">
+<div class="max-w-md mx-auto">
+<button class="w-full min-h-[52px] rounded-xl bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center hover:opacity-95 active:scale-[0.99] transition-all duration-150 ease-out" type="button">
+        Start Shift
+      </button>
+</div>
+</footer>
+<script>
+    (function () {
+      const shiftCards = document.querySelectorAll('.shift-card');
+      shiftCards.forEach((card) => {
+        card.addEventListener('click', () => {
+          shiftCards.forEach((c) => {
+            c.setAttribute('aria-checked', 'false');
+            c.classList.remove('border-2', 'border-secondary', 'dark:border-secondary-container');
+            c.classList.add('border', 'border-outline-variant', 'dark:border-outline');
+            const check = c.querySelector('.shift-check');
+            if (check) check.classList.add('hidden');
+          });
+          card.setAttribute('aria-checked', 'true');
+          card.classList.remove('border', 'border-outline-variant', 'dark:border-outline');
+          card.classList.add('border-2', 'border-secondary', 'dark:border-secondary-container');
+          const check = card.querySelector('.shift-check');
+          if (check) check.classList.remove('hidden');
+        });
+      });
+
+      let quota = 0;
+      const quotaDisplay = document.getElementById('quota-display');
+      const decBtn = document.getElementById('quota-dec');
+      const incBtn = document.getElementById('quota-inc');
+
+      function updateQuota() {
+        quotaDisplay.textContent = `${quota} ${quota === 1 ? 'passenger' : 'passengers'}`;
+      }
+
+      decBtn.addEventListener('click', () => {
+        if (quota > 0) {
+          quota -= 1;
+          updateQuota();
+        }
+      });
+
+      incBtn.addEventListener('click', () => {
+        quota += 1;
+        updateQuota();
+      });
+    })();
+  </script>
+</body></html>

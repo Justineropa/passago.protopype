@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/mock_data.dart';
+import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -39,7 +40,15 @@ class QrScanScreen extends StatelessWidget {
         MaterialPageRoute<void>(builder: (_) => const QrSuccessScreen()),
       );
     } else {
-      showInfoSnack(context, 'You cannot join the queue right now.');
+      final message = !state.shiftActive
+          ? 'Start a shift before checking in to the queue.'
+          : 'You can only check in when you are off trip and not already '
+              'waiting in the queue.';
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => QrFailureScreen(message: message),
+        ),
+      );
     }
   }
 
@@ -50,15 +59,15 @@ class QrScanScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: PG.page,
+        backgroundColor: context.pg.page,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: PG.ink,
+        foregroundColor: context.pg.ink,
         leading: IconButton(
           tooltip: 'Close scanner and return to dashboard',
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -69,11 +78,11 @@ class QrScanScreen extends StatelessWidget {
             SizedBox(height: 2),
             Row(
               children: [
-                StatusDot(color: PG.pink, size: 7),
+                StatusDot(color: context.pg.pink, size: 7),
                 SizedBox(width: 6),
                 Text(
                   'Ready to scan',
-                  style: TextStyle(fontSize: 11, color: PG.body),
+                  style: TextStyle(fontSize: 11, color: context.pg.body),
                 ),
               ],
             ),
@@ -85,13 +94,13 @@ class QrScanScreen extends StatelessWidget {
             height: 40,
             margin: const EdgeInsets.only(right: 12),
             decoration: BoxDecoration(
-              color: PG.surface,
+              color: context.pg.surface,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.qr_code_scanner,
               size: 22,
-              color: PG.body,
+              color: context.pg.body,
             ),
           ),
         ],
@@ -106,7 +115,7 @@ class QrScanScreen extends StatelessWidget {
                 height: scanSize,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: PG.plum,
+                    color: context.pg.plum,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Stack(
@@ -115,29 +124,32 @@ class QrScanScreen extends StatelessWidget {
                       Container(
                         margin: const EdgeInsets.all(22),
                         decoration: BoxDecoration(
-                          color: PG.scanBackdrop,
+                          color: context.pg.scanBackdrop,
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
                       CustomPaint(
                         size: Size(scanSize - 44, scanSize - 44),
-                        painter: const _ScanFramePainter(),
+                        painter: _ScanFramePainter(context.pg.magenta),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.filter_center_focus,
                         size: 30,
-                        color: Colors.white70,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onPrimary
+                            .withValues(alpha: 0.7),
                       ),
                       Positioned(
                         left: 44,
                         right: 44,
                         child: Container(
                           height: 2,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [
                                 Colors.transparent,
-                                PG.pink,
+                                context.pg.pink,
                                 Colors.transparent,
                               ],
                             ),
@@ -150,12 +162,12 @@ class QrScanScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
-            const Column(
+            Column(
               children: [
                 PgTag(
                   'Terminal Dispatch Booth',
-                  background: PG.surfaceContainerHigh,
-                  color: PG.magenta,
+                  background: context.pg.surfaceContainerHigh,
+                  color: context.pg.magenta,
                 ),
                 SizedBox(height: 8),
                 Text(
@@ -164,7 +176,7 @@ class QrScanScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w500,
-                    color: PG.ink,
+                    color: context.pg.ink,
                   ),
                 ),
                 SizedBox(height: 4),
@@ -174,15 +186,15 @@ class QrScanScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     height: 1.4,
-                    color: PG.body,
+                    color: context.pg.body,
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 14),
             PgPanel(
-              color: PG.surfaceContainer,
-              borderColor: PG.surfaceContainer,
+              color: context.pg.surfaceContainer,
+              borderColor: context.pg.surfaceContainer,
               padding: const EdgeInsets.all(10),
               child: Row(
                 children: [
@@ -190,22 +202,22 @@ class QrScanScreen extends StatelessWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: PG.surfaceContainerHighest,
+                      color: context.pg.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.storefront_outlined,
-                      color: PG.plum,
+                      color: context.pg.plum,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       MockData.terminalName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: PG.ink,
+                        color: context.pg.ink,
                       ),
                     ),
                   ),
@@ -221,10 +233,10 @@ class QrScanScreen extends StatelessWidget {
               onPressed: null,
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Demo mode: camera scanning is simulated.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: PG.muted),
+              style: TextStyle(fontSize: 11, color: context.pg.muted),
             ),
             const SizedBox(height: 12),
             PgButton(
@@ -241,12 +253,14 @@ class QrScanScreen extends StatelessWidget {
 
 /// Four corner brackets around the scan area.
 class _ScanFramePainter extends CustomPainter {
-  const _ScanFramePainter();
+  const _ScanFramePainter(this.color);
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = PG.magenta
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5
       ..strokeCap = StrokeCap.square;
@@ -271,7 +285,8 @@ class _ScanFramePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _ScanFramePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// Shown right after a successful scan.
@@ -288,206 +303,81 @@ class QrSuccessScreen extends StatelessWidget {
         child: Column(
           children: [
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 448),
+                  child: ListView(
+                    padding: const EdgeInsets.all(20),
+                    shrinkWrap: true,
                     children: [
-                      PgTag(
-                        'Live Queue',
-                        background: PG.surfaceContainer,
-                        color: PG.magenta,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Column(
-                    children: [
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: PG.plum,
-                          borderRadius: BorderRadius.circular(PG.radius),
-                        ),
-                        child: const Icon(
-                          Icons.check,
-                          size: 32,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'You joined the queue.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          color: PG.plum,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Terminal check-in verified. Stay near the dispatch '
-                        'area while you wait.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.4,
-                          color: PG.body,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  PgPanel(
-                    color: PG.surface,
-                    borderColor: PG.surface,
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'QUEUE STATUS',
-                              style: TextStyle(
-                                fontSize: 11,
-                                letterSpacing: 0.4,
-                                fontWeight: FontWeight.w500,
-                                color: PG.body,
-                              ),
-                            ),
-                            const Text(
-                              'Auto-synced',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: PG.magenta,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Your position in line',
-                          style: TextStyle(fontSize: 12, color: PG.body),
-                        ),
-                        Text(
-                          position == null ? '-' : '#$position',
-                          style: const TextStyle(
-                            fontSize: 64,
-                            height: 1.1,
-                            fontWeight: FontWeight.w700,
-                            color: PG.plum,
-                          ),
-                        ),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
+                      Center(
+                        child: Container(
+                          width: 96,
+                          height: 96,
                           decoration: BoxDecoration(
-                            color: PG.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(PG.radiusSmall),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.near_me_outlined,
-                                size: 18,
-                                color: PG.plum,
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  MockData.terminalName,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: PG.plum,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'The line stays in arrival order. Only who goes '
-                          'next changes.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            height: 1.4,
-                            color: PG.body,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _QueueStat(
-                                label: 'Drivers ahead',
-                                value: '${position == null ? 0 : position - 1}',
-                              ),
+                            color: context.pg.plum,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: context.pg.magenta,
+                              width: 4,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _QueueStat(
-                                label: 'Units in line',
-                                value: '${state.line.length}',
-                              ),
+                          ),
+                          child: Icon(
+                            Icons.check,
+                            size: 48,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Checked in to ${MockData.terminalName}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: context.pg.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'You are now in the priority queue.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: context.pg.body,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      PgPanel(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          children: [
+                            _QueueDetail(
+                              label: 'Queue position',
+                              value: position == null ? '--' : '#$position',
+                            ),
+                            Divider(height: 20, color: context.pg.border),
+                            _QueueDetail(
+                              label: 'Shift',
+                              value: state.shift?.label ?? '--',
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  const PgPanel(
-                    color: PG.surfaceContainerHigh,
-                    borderColor: PG.surfaceContainerHigh,
-                    padding: EdgeInsets.all(14),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          size: 20,
-                          color: PG.magenta,
-                        ),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Count your first passenger with +1 or the '
-                            'handlebar button to start your trip.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.4,
-                              color: PG.body,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-            Container(
-              decoration: const BoxDecoration(
-                color: PG.canvas,
-                border: Border(top: BorderSide(color: PG.border)),
-              ),
-              padding: const EdgeInsets.all(16),
-              child: PgButton(
-                label: 'Back to dashboard',
-                icon: Icons.arrow_back,
-                onPressed: () => Navigator.of(context).pop(),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 448),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: PgButton(
+                  label: 'Go to Dashboard',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
               ),
             ),
           ],
@@ -497,32 +387,103 @@ class QrSuccessScreen extends StatelessWidget {
   }
 }
 
-class _QueueStat extends StatelessWidget {
-  const _QueueStat({required this.label, required this.value});
+class _QueueDetail extends StatelessWidget {
+  const _QueueDetail({required this.label, required this.value});
 
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return PgPanel(
-      color: PG.surfaceContainer,
-      borderColor: PG.surfaceContainer,
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 10, color: PG.body)),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: PG.plum,
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: TextStyle(fontSize: 14, color: context.pg.body)),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: context.pg.ink,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class QrFailureScreen extends StatelessWidget {
+  const QrFailureScreen({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 448),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: PgPanel(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: context.pg.dangerFill,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.error_outline,
+                        size: 40,
+                        color: context.pg.dangerText,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Unable to join queue',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: context.pg.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.4,
+                        color: context.pg.body,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    PgButton(
+                      label: 'Try Again',
+                      icon: Icons.qr_code_scanner,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    const SizedBox(height: 8),
+                    PgButton(
+                      label: 'Back to Dashboard',
+                      outlined: true,
+                      height: 48,
+                      onPressed: () => Navigator.of(context)
+                          .popUntil((route) => route.isFirst),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

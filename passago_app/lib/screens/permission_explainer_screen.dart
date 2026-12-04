@@ -42,7 +42,7 @@ class PermissionExplainerScreen extends StatelessWidget {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: PG.plum,
+                      color: context.pg.plum,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
@@ -50,27 +50,27 @@ class PermissionExplainerScreen extends StatelessWidget {
                           ? Icons.bluetooth_searching
                           : Icons.qr_code_scanner,
                       size: 40,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onPrimary,
                     ),
                   ),
                   const SizedBox(height: 24),
                   Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w700,
-                      color: PG.ink,
+                      color: context.pg.ink,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     text,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       height: 1.5,
-                      color: PG.body,
+                      color: context.pg.body,
                     ),
                   ),
                 ],

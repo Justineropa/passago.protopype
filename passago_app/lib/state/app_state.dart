@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/mock_data.dart';
 import '../data/event_ledger.dart';
@@ -47,6 +48,7 @@ class AppState extends ChangeNotifier {
     _trips = MockData.history(_now());
     _eventSub = _button.events.listen(_onButtonEvent);
     _connectionSub = _button.connection.listen(_onButtonConnectionChanged);
+    unawaited(_restoreThemeMode());
   }
 
   final PassengerButtonService _button;
@@ -62,6 +64,45 @@ class AppState extends ChangeNotifier {
   bool signedIn = false;
   final String driverName = MockData.driverName;
   final String driverBodyNo = MockData.driverBodyNo;
+  ThemeMode themeMode = ThemeMode.system;
+  String? themePreferenceError;
+  bool _disposed = false;
+
+  Future<void> _restoreThemeMode() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getString('appearance_theme_mode');
+      for (final mode in ThemeMode.values) {
+        if (mode.name == saved) {
+          themeMode = mode;
+          if (!_disposed) notifyListeners();
+          return;
+        }
+      }
+    } catch (error) {
+      themePreferenceError = 'Could not load appearance setting: $error';
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode = mode;
+    themePreferenceError = null;
+    notifyListeners();
+
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = await preferences.setString(
+        'appearance_theme_mode',
+        mode.name,
+      );
+      if (!saved) throw StateError('The preference was not saved');
+    } catch (error) {
+      themePreferenceError = 'Could not save appearance setting: $error';
+      if (!_disposed) notifyListeners();
+      rethrow;
+    }
+  }
 
   /// Which bottom tab is open (0 Dashboard, 1 Distribution, 2 Trips).
   int tabIndex = 0;
@@ -633,6 +674,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _scheduleTimer?.cancel();
     _eventSub.cancel();
     _connectionSub.cancel();

@@ -53,192 +53,204 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: pgAppBar(
-        title: 'Driver login',
+        context,
+        title: '',
+        showLogo: false,
         onBack: () => Navigator.of(context).pop(),
+        actions: [
+          IconButton(
+            tooltip: 'Toggle light and dark mode',
+            icon: Icon(
+              Theme.of(context).brightness == Brightness.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+            ),
+            onPressed: () {
+              final mode = Theme.of(context).brightness == Brightness.dark
+                  ? ThemeMode.light
+                  : ThemeMode.dark;
+              AppScope.of(context)
+                  .setThemeMode(mode)
+                  .catchError((Object error) {
+                if (context.mounted) {
+                  showInfoSnack(context, 'Could not save appearance setting.');
+                }
+              });
+            },
+          ),
+          IconButton(
+            tooltip: 'Login help',
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => showInfoSnack(
+              context,
+              'Use the Driver ID and 6-digit PIN issued by your TODA office.',
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Entrance(
-                delayMs: 40,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    PgWordmark(height: 36),
-                    SizedBox(height: 20),
-                    Text(
-                      'Driver Login',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        color: PG.ink,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Sign in with your Driver ID and 6-digit PIN',
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.45,
-                        color: PG.body,
-                      ),
-                    ),
-                  ],
-                ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight - 40,
+                maxWidth: 448,
               ),
-              const SizedBox(height: 20),
-              Entrance(
-                delayMs: 140,
-                child: _label('Driver ID'),
-              ),
-              const SizedBox(height: 6),
-              Entrance(
-                delayMs: 160,
-                child: TextField(
-                  controller: _idController,
-                  textInputAction: TextInputAction.next,
-                  decoration: _decoration(
-                    hint: 'Driver ID',
-                    suffix: const Icon(Icons.badge_outlined, color: PG.body),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Entrance(
-                delayMs: 210,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _label('6-digit PIN'),
-                    const Text(
-                      'Numeric security code',
-                      style: TextStyle(fontSize: 11, color: PG.muted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 6),
-              Entrance(
-                delayMs: 230,
-                child: TextField(
-                  controller: _pinController,
-                  obscureText: !_showPin,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(6),
-                  ],
-                  decoration: _decoration(
-                    hint: '••••••',
-                    suffix: TextButton(
-                      onPressed: () => setState(() => _showPin = !_showPin),
-                      style: TextButton.styleFrom(
-                        foregroundColor: PG.body,
-                        minimumSize: const Size(48, 48),
-                      ),
-                      child: Icon(
-                        _showPin
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        size: 22,
-                      ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: PgWordmark(height: 44),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Entrance(
-                delayMs: 280,
-                child: Row(
-                  children: [
-                    Checkbox(
-                      value: _remember,
-                      onChanged: (v) => setState(() => _remember = v ?? false),
+                  Text(
+                    'Driver Login',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: context.pg.ink,
                     ),
-                    const Expanded(
-                      child: Text(
-                        'Remember this device',
-                        style: TextStyle(fontSize: 13, color: PG.ink),
-                      ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Sign in with the Driver ID issued by your TODA office.',
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.45,
+                      color: context.pg.body,
                     ),
-                    TextButton(
-                      onPressed: () => setState(
-                        () => _showForgotNotice = !_showForgotNotice,
-                      ),
-                      style: TextButton.styleFrom(
-                        foregroundColor: PG.magenta,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                      ),
-                      child: const Text(
-                        'Forgot PIN?',
-                        style: TextStyle(
-                          fontSize: 13,
-                          decoration: TextDecoration.underline,
+                  ),
+                  const SizedBox(height: 22),
+                  _label('Driver ID'),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _idController,
+                    textInputAction: TextInputAction.next,
+                    decoration: _decoration(
+                      hint: 'TD-00000',
+                      prefix:
+                          Icon(Icons.badge_outlined, color: context.pg.body),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _label('6-digit PIN'),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _pinController,
+                    obscureText: !_showPin,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
+                    decoration: _decoration(
+                      hint: '••••••',
+                      prefix: Icon(Icons.lock_outline, color: context.pg.body),
+                      suffix: IconButton(
+                        tooltip: _showPin ? 'Hide PIN' : 'Show PIN',
+                        onPressed: () => setState(() => _showPin = !_showPin),
+                        icon: Icon(
+                          _showPin
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              if (_showForgotNotice) ...[
-                const SizedBox(height: 8),
-                PgPanel(
-                  color: PG.surfaceContainerHigh,
-                  borderColor: PG.surfaceContainerHigh,
-                  padding: const EdgeInsets.all(14),
-                  child: const Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
                     children: [
-                      Icon(Icons.info_outline, color: PG.magenta, size: 20),
-                      SizedBox(width: 10),
+                      Checkbox(
+                        value: _remember,
+                        onChanged: (value) =>
+                            setState(() => _remember = value ?? false),
+                      ),
                       Expanded(
                         child: Text(
-                          'Please visit your TODA Terminal Lead with your '
-                          'driver accreditation badge to reset your 6-digit '
-                          'terminal PIN.',
+                          'Remember this device',
                           style: TextStyle(
-                            fontSize: 12,
-                            height: 1.4,
-                            color: PG.ink,
+                            fontSize: 14,
+                            color: context.pg.ink,
                           ),
                         ),
                       ),
+                      TextButton(
+                        onPressed: () => setState(
+                          () => _showForgotNotice = !_showForgotNotice,
+                        ),
+                        child: const Text('Forgot PIN?'),
+                      ),
                     ],
                   ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              Entrance(
-                delayMs: 330,
-                child: Column(
-                  children: [
-                    PgButton(
-                      label: 'Log in',
-                      trailingIcon: Icons.arrow_forward,
-                      onPressed: _canLogIn ? _logIn : null,
-                    ),
+                  if (_showForgotNotice) ...[
                     const SizedBox(height: 8),
-                    PgButton(
-                      label: 'Cancel and return',
-                      height: 48,
-                      outlined: true,
-                      onPressed: () => Navigator.of(context).pop(),
+                    PgPanel(
+                      color: context.pg.surface,
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                        'Please visit your TODA office with your driver '
+                        'accreditation badge to reset your 6-digit PIN.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.4,
+                          color: context.pg.body,
+                        ),
+                      ),
                     ),
                   ],
-                ),
+                  const SizedBox(height: 16),
+                  PgButton(
+                    label: 'Log in',
+                    onPressed: _canLogIn ? _logIn : null,
+                    height: 52,
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => showInfoSnack(
+                      context,
+                      'Mobile OTP sign-in is not available in this prototype.',
+                    ),
+                    icon: const Icon(Icons.sms_outlined),
+                    label: const Text('Log in with mobile number (OTP)'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      foregroundColor: context.pg.body,
+                      side: BorderSide(color: context.pg.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(PG.radius),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  PgPanel(
+                    color: context.pg.surface,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline, color: context.pg.body),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            "No Driver ID yet? Visit your TODA office with "
+                            "your driver's license and tricycle franchise "
+                            "to register.",
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.45,
+                              color: context.pg.body,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 24),
-              Center(
-                child: Opacity(
-                  opacity: 0.4,
-                  child: PgLogo(height: 28),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -247,14 +259,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _label(String text) => Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w500,
-          color: PG.ink,
+          color: context.pg.ink,
         ),
       );
 
-  InputDecoration _decoration({required String hint, Widget? suffix}) {
+  InputDecoration _decoration({
+    required String hint,
+    Widget? prefix,
+    Widget? suffix,
+  }) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(PG.radius),
@@ -263,14 +279,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: PG.muted),
+      hintStyle: TextStyle(color: context.pg.muted),
       filled: true,
-      fillColor: PG.canvas,
+      fillColor: context.pg.canvas,
+      prefixIcon: prefix,
       suffixIcon: suffix,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       constraints: const BoxConstraints(minHeight: 56),
-      enabledBorder: border(PG.border),
-      focusedBorder: border(PG.plum),
+      enabledBorder: border(context.pg.border),
+      focusedBorder: border(context.pg.plum),
     );
   }
 }

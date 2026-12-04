@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PassaGo - QR Scan Failure</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed": "#ccedb0",
+            "surface-variant": "#e4e2df",
+            "surface-dim": "#dbdad7",
+            "on-surface": "#1b1c1a",
+            "on-primary-fixed": "#3b002d",
+            "primary-fixed": "#ffd8ec",
+            "on-secondary-fixed-variant": "#8d0052",
+            "inverse-surface": "#30312f",
+            "secondary-fixed": "#ffd9e4",
+            "background": "#fbf9f6",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-high": "#eae8e5",
+            "primary-container": "#410332",
+            "on-primary-fixed-variant": "#712e5c",
+            "on-surface-variant": "#51434a",
+            "inverse-primary": "#ffaede",
+            "primary-fixed-dim": "#ffaede",
+            "on-tertiary-fixed-variant": "#334e21",
+            "tertiary-container": "#0d2500",
+            "inverse-on-surface": "#f2f0ed",
+            "error-container": "#ffdad6",
+            "tertiary-fixed-dim": "#b0d096",
+            "outline-variant": "#d5c1ca",
+            "surface": "#fbf9f6",
+            "on-error": "#ffffff",
+            "primary": "#180011",
+            "secondary-fixed-dim": "#ffb0cd",
+            "tertiary": "#020a00",
+            "error": "#ba1a1a",
+            "outline": "#83737a",
+            "on-secondary-fixed": "#3e0021",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "surface-tint": "#8d4674",
+            "surface-bright": "#fbf9f6",
+            "on-tertiary-fixed": "#0b2000",
+            "surface-container-highest": "#e4e2df",
+            "on-primary-container": "#bc6e9f",
+            "on-background": "#1b1c1a",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-container": "#72905b",
+            "secondary": "#b3006a",
+            "surface-container-low": "#f5f3f0",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#dd1586",
+            "on-secondary-container": "#fffbff",
+            "surface-container": "#efeeeb"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-xl": "2rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Roboto"],
+            "headline-md": ["Roboto"],
+            "body-md": ["Roboto"],
+            "headline-sm": ["Roboto"],
+            "title-lg": ["Roboto"],
+            "headline-lg": ["Roboto"],
+            "label-md": ["Roboto"],
+            "label-lg": ["Roboto"],
+            "headline-lg-mobile": ["Roboto"],
+            "body-lg": ["Roboto"],
+            "label-sm": ["Roboto"],
+            "title-md": ["Roboto"]
+          },
+          "fontSize": {
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "label-lg": ["15px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Roboto', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background dark:bg-primary dark:text-on-primary min-h-screen flex flex-col antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 w-full bg-surface-container-lowest dark:bg-inverse-surface">
+<div class="flex justify-between items-center w-full px-4 h-16 max-w-5xl mx-auto">
+<button aria-label="Speed" class="flex items-center justify-center min-h-[48px] min-w-[48px] rounded-xl text-primary dark:text-inverse-primary hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" type="button">
+<span class="material-symbols-outlined" data-icon="speed">speed</span>
+</button>
+<h1 class="text-title-lg font-title-lg font-bold tracking-tight text-primary dark:text-inverse-primary">
+        PassaGo
+      </h1>
+<button aria-label="Settings" class="flex items-center justify-center min-h-[48px] min-w-[48px] rounded-xl text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150 ease-out" type="button">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+</button>
+</div>
+</header>
+<!-- Main Content: Centered Error State -->
+<main class="flex-1 flex items-center justify-center px-4 py-8">
+<section class="w-full max-w-md bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center">
+<!-- Error / Warning Icon -->
+<div class="w-20 h-20 rounded-full bg-error-container flex items-center justify-center mb-6">
+<span class="material-symbols-outlined text-error text-4xl" data-icon="error" style="font-size: 40px;">error</span>
+</div>
+<!-- Bold Heading -->
+<h2 class="font-headline-md text-headline-md text-on-surface dark:text-inverse-on-surface mb-3">
+        Unable to read QR code
+      </h2>
+<!-- Practical Explanation -->
+<p class="font-body-lg text-body-lg text-on-surface-variant dark:text-surface-variant mb-8">
+        Make sure the terminal QR code is clearly visible and well-lit, then try again.
+      </p>
+<!-- Action Buttons -->
+<div class="w-full flex flex-col gap-3">
+<button class="w-full min-h-[52px] px-6 py-3 rounded-xl bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2 hover:opacity-95 active:scale-95 transition-all duration-150 ease-out" type="button">
+<span class="material-symbols-outlined" data-icon="qr_code_scanner">qr_code_scanner</span>
+<span>Try Again</span>
+</button>
+<button class="w-full min-h-[48px] px-6 py-3 rounded-xl bg-transparent border border-outline-variant dark:border-outline text-on-surface dark:text-inverse-on-surface font-label-lg text-label-lg flex items-center justify-center hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" type="button">
+<span>Back to Dashboard</span>
+</button>
+</div>
+</section>
+</main>
+</body></html>

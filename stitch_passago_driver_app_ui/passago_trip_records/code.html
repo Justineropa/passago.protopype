@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PassaGo - Trip Records</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-container": "#dd1586",
+            "on-tertiary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-container": "#fffbff",
+            "secondary-fixed": "#ffd9e4",
+            "outline": "#83737a",
+            "inverse-primary": "#ffaede",
+            "secondary": "#b3006a",
+            "primary": "#180011",
+            "surface-container-highest": "#e4e2df",
+            "surface-bright": "#fbf9f6",
+            "surface-container-high": "#eae8e5",
+            "tertiary-fixed-dim": "#b0d096",
+            "primary-container": "#410332",
+            "surface-container": "#efeeeb",
+            "on-primary-fixed-variant": "#712e5c",
+            "background": "#fbf9f6",
+            "secondary-fixed-dim": "#ffb0cd",
+            "on-tertiary-fixed": "#0b2000",
+            "on-tertiary-fixed-variant": "#334e21",
+            "on-background": "#1b1c1a",
+            "surface-tint": "#8d4674",
+            "inverse-surface": "#30312f",
+            "on-secondary-fixed": "#3e0021",
+            "error-container": "#ffdad6",
+            "on-primary-container": "#bc6e9f",
+            "on-secondary": "#ffffff",
+            "tertiary-fixed": "#ccedb0",
+            "primary-fixed-dim": "#ffaede",
+            "on-surface-variant": "#51434a",
+            "primary-fixed": "#ffd8ec",
+            "inverse-on-surface": "#f2f0ed",
+            "surface": "#fbf9f6",
+            "on-primary-fixed": "#3b002d",
+            "error": "#ba1a1a",
+            "outline-variant": "#d5c1ca",
+            "surface-variant": "#e4e2df",
+            "on-surface": "#1b1c1a",
+            "on-tertiary-container": "#72905b",
+            "on-error": "#ffffff",
+            "surface-dim": "#dbdad7",
+            "on-error-container": "#93000a",
+            "surface-container-low": "#f5f3f0",
+            "tertiary-container": "#0d2500",
+            "tertiary": "#020a00",
+            "on-primary": "#ffffff",
+            "on-secondary-fixed-variant": "#8d0052"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Roboto"],
+            "headline-sm": ["Roboto"],
+            "body-md": ["Roboto"],
+            "label-lg": ["Roboto"],
+            "title-lg": ["Roboto"],
+            "label-md": ["Roboto"],
+            "title-md": ["Roboto"],
+            "body-sm": ["Roboto"],
+            "headline-lg-mobile": ["Roboto"],
+            "label-sm": ["Roboto"],
+            "body-lg": ["Roboto"],
+            "headline-md": ["Roboto"]
+          },
+          "fontSize": {
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-lg": ["15px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Roboto', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-background dark:bg-primary text-on-background dark:text-inverse-on-surface min-h-screen pb-24 transition-colors duration-150 ease-out">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 w-full bg-surface-container-lowest dark:bg-inverse-surface shadow-sm transition-colors duration-150 ease-out">
+<div class="flex justify-between items-center w-full px-4 h-16">
+<div class="flex items-center gap-3">
+<img alt="PassaGo Logo" class="h-8 w-auto object-contain block dark:hidden" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCkbsbCNVOGboLEiBlO0qaA6w1yFTITOqv8qZgLpyHlQiGBUUOkLEk6ojpb5gwTo2Ru839VM6pRfNn8XkD5slFCmJUFIQhJf0v627-SJ-cwLKtn7SGBcrfz8nfA6PCXRFw8H_oZuRY5X7EbLvlqH0Uf_P6JXLUu7i7W6hYNH8PMuXeGtMcCUEcCtE2X9pbpXWgzNiVkVEfrzicKGlE4vTlpCD3eVBr7EBXe7SsaYe708cJMdBl9aLTj"/>
+<img alt="PassaGo Logo" class="h-8 w-auto object-contain hidden dark:block" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAPq6qSWZjjweguZTHB-DGEUrhpJQCrbqU6Hejl425U840gcsndLjIGMbyV2VitSWsC08ojOhcH91AbZwe-qwA9SJmvGFc2H_UeLoJ4-JVhM9Sm-vZuT3fnCNuV3tW_wubmBV0x8o9PTc0a5XcTpIVazqNucMIJqBBmhbOnADIG6zbxCditbHnlZxeXMH-WTI-JOh4PFwc1YksAyfmlM_qMayaksjsgsyZIFKei7FucUIxaTFcvjneW"/>
+</div>
+<div class="flex items-center gap-2">
+<button class="flex items-center gap-1.5 px-3 min-h-[48px] rounded-xl border border-outline-variant dark:border-outline text-on-surface dark:text-inverse-on-surface font-label-md text-label-md hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" id="exportBtn" type="button">
+<span class="material-symbols-outlined text-title-lg" data-icon="download">download</span>
+<span>Export</span>
+</button>
+<button aria-label="Settings" class="flex items-center justify-center min-h-[48px] min-w-[48px] rounded-xl text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" id="themeToggleBtn" type="button">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="px-4 pt-4 space-y-4 max-w-md mx-auto">
+<!-- Page Title -->
+<div class="flex items-center justify-between">
+<h1 class="font-headline-sm text-headline-sm text-on-surface dark:text-inverse-on-surface">Trip Records</h1>
+</div>
+<!-- Filters Section -->
+<section aria-label="Filters" class="space-y-3">
+<!-- Time Filter Pills -->
+<div aria-label="Time filter" class="flex items-center gap-2 overflow-x-auto pb-1" role="group">
+<button class="time-pill min-h-[48px] px-4 rounded-xl font-label-lg text-label-lg bg-primary-container text-on-primary transition-all duration-150 ease-out active:scale-95 whitespace-nowrap" data-time="Today" type="button">
+          Today
+        </button>
+<button class="time-pill min-h-[48px] px-4 rounded-xl font-label-lg text-label-lg bg-surface-container-lowest dark:bg-inverse-surface text-on-surface-variant dark:text-surface-variant border border-outline-variant dark:border-outline hover:bg-surface-container dark:hover:bg-surface-variant transition-all duration-150 ease-out active:scale-95 whitespace-nowrap" data-time="This Week" type="button">
+          This Week
+        </button>
+<button class="time-pill min-h-[48px] px-4 rounded-xl font-label-lg text-label-lg bg-surface-container-lowest dark:bg-inverse-surface text-on-surface-variant dark:text-surface-variant border border-outline-variant dark:border-outline hover:bg-surface-container dark:hover:bg-surface-variant transition-all duration-150 ease-out active:scale-95 whitespace-nowrap" data-time="This Month" type="button">
+          This Month
+        </button>
+</div>
+<!-- Shift Filter Pills -->
+<div aria-label="Shift filter" class="flex items-center gap-2" role="group">
+<button class="shift-pill min-h-[48px] px-4 rounded-xl font-label-md text-label-md bg-secondary-container text-on-secondary-container transition-all duration-150 ease-out active:scale-95 whitespace-nowrap" data-shift="All shifts" type="button">
+          All shifts
+        </button>
+<button class="shift-pill min-h-[48px] px-4 rounded-xl font-label-md text-label-md bg-surface-container-lowest dark:bg-inverse-surface text-on-surface-variant dark:text-surface-variant border border-outline-variant dark:border-outline hover:bg-surface-container dark:hover:bg-surface-variant transition-all duration-150 ease-out active:scale-95 whitespace-nowrap" data-shift="AM" type="button">
+          AM
+        </button>
+<button class="shift-pill min-h-[48px] px-4 rounded-xl font-label-md text-label-md bg-surface-container-lowest dark:bg-inverse-surface text-on-surface-variant dark:text-surface-variant border border-outline-variant dark:border-outline hover:bg-surface-container dark:hover:bg-surface-variant transition-all duration-150 ease-out active:scale-95 whitespace-nowrap" data-shift="PM" type="button">
+          PM
+        </button>
+</div>
+</section>
+<!-- Summary Card -->
+<section class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 space-y-4">
+<div class="grid grid-cols-3 gap-2">
+<div class="bg-surface-container-low dark:bg-surface-variant/20 rounded-lg p-3">
+<p class="font-headline-md text-headline-md text-on-surface dark:text-inverse-on-surface">0</p>
+<p class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant">Passengers</p>
+</div>
+<div class="bg-surface-container-low dark:bg-surface-variant/20 rounded-lg p-3">
+<p class="font-headline-md text-headline-md text-on-surface dark:text-inverse-on-surface">0</p>
+<p class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant">Trips</p>
+</div>
+<div class="bg-surface-container-low dark:bg-surface-variant/20 rounded-lg p-3">
+<p class="font-headline-md text-headline-md text-on-surface dark:text-inverse-on-surface">0h 0m</p>
+<p class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant">Shift hours</p>
+</div>
+</div>
+<!-- Distribution Balance Bar -->
+<div class="space-y-2 pt-1">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant">Distribution balance</span>
+<span class="font-label-lg text-label-lg text-on-surface dark:text-inverse-on-surface">0%</span>
+</div>
+<div class="w-full h-2.5 bg-surface-container-high dark:bg-surface-variant rounded-full overflow-hidden">
+<div class="h-full bg-secondary-container rounded-full w-0 transition-all duration-150 ease-out"></div>
+</div>
+</div>
+</section>
+<!-- Trip History Empty State -->
+<section class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-8 flex flex-col items-center justify-center text-center min-h-[240px]">
+<div class="w-14 h-14 rounded-full bg-surface-container dark:bg-surface-variant/30 flex items-center justify-center mb-4 text-on-surface-variant dark:text-surface-variant">
+<span class="material-symbols-outlined text-headline-md" data-icon="receipt_long">receipt_long</span>
+</div>
+<h2 class="font-title-lg text-title-lg text-on-surface dark:text-inverse-on-surface mb-1">No records yet</h2>
+<p class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant max-w-xs">
+        Completed trips from your shifts will appear here.
+      </p>
+</section>
+</main>
+<!-- Fixed 3-tab BottomNavBar -->
+<nav aria-label="Primary Navigation" class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-2 py-2 bg-surface-container-lowest dark:bg-inverse-surface shadow-sm">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-2 min-h-[48px] min-w-[48px] rounded-xl hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="font-label-md text-label-md mt-0.5">Dashboard</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-2 min-h-[48px] min-w-[48px] rounded-xl hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined" data-icon="alt_route">alt_route</span>
+<span class="font-label-md text-label-md mt-0.5">Distribution</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center bg-secondary-container dark:bg-secondary text-on-secondary-container dark:text-on-secondary rounded-xl px-4 py-2 min-h-[48px] min-w-[48px] active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined" data-icon="receipt_long" data-weight="fill" style="font-variation-settings: 'FILL' 1;">receipt_long</span>
+<span class="font-label-md text-label-md mt-0.5">Trips</span>
+</a>
+</nav>
+<script>
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    themeToggleBtn.addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    const timePills = document.querySelectorAll('.time-pill');
+    timePills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        timePills.forEach(p => {
+          p.className = 'time-pill min-h-[48px] px-4 rounded-xl font-label-lg text-label-lg bg-surface-container-lowest dark:bg-inverse-surface text-on-surface-variant dark:text-surface-variant border border-outline-variant dark:border-outline hover:bg-surface-container dark:hover:bg-surface-variant transition-all duration-150 ease-out active:scale-95 whitespace-nowrap';
+        });
+        pill.className = 'time-pill min-h-[48px] px-4 rounded-xl font-label-lg text-label-lg bg-primary-container text-on-primary transition-all duration-150 ease-out active:scale-95 whitespace-nowrap';
+      });
+    });
+
+    const shiftPills = document.querySelectorAll('.shift-pill');
+    shiftPills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        shiftPills.forEach(p => {
+          p.className = 'shift-pill min-h-[48px] px-4 rounded-xl font-label-md text-label-md bg-surface-container-lowest dark:bg-inverse-surface text-on-surface-variant dark:text-surface-variant border border-outline-variant dark:border-outline hover:bg-surface-container dark:hover:bg-surface-variant transition-all duration-150 ease-out active:scale-95 whitespace-nowrap';
+        });
+        pill.className = 'shift-pill min-h-[48px] px-4 rounded-xl font-label-md text-label-md bg-secondary-container text-on-secondary-container transition-all duration-150 ease-out active:scale-95 whitespace-nowrap';
+      });
+    });
+  </script>
+</body></html>

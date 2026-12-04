@@ -47,27 +47,29 @@ all currently queued presses to the active shift, or to discard the entire
 queue. Reassignment rewrites the durable queue before replay resumes.
 
 During an app-synchronized trip, a short button press registers a passenger
-when released. Holding the button for two seconds instead stores a trip-end
-request and retries it over BLE until the app reports the trip ended. The
-request survives reconnects and device restarts; it is cleared if the app ends
-the trip itself or synchronizes a different shift.
+when released. For trip end, hold the button for one second to show the OLED
+progress bar, then continue holding for two seconds to store a trip-end request.
+The request retries over BLE until the app reports the trip ended. It survives
+reconnects and device restarts; it is cleared if the app ends the trip itself
+or synchronizes a different shift.
 
 ## OLED status
 
 The 128x64 display uses a steady status layout with the app link, current
 shift/event state, served-passengers/quota count, and pending queue count
-visible together. A hold progress bar stays on screen and fills only while the
-button is held during an active trip. Passenger acknowledgments update the
-counts without replacing the whole display with a flashing confirmation.
+visible together. The hold progress bar appears only after the button has been
+held for one second during an active trip, then fills over the next two seconds.
+After a passenger press is acknowledged, the display briefly shows
+`REGISTERED`; ordinary presses do not show a hold bar.
 If queued events cannot be counted because no shift is active or the event
 belongs to another shift, the OLED now shows that state instead of claiming it
 is sending. The app dashboard shows the queued and active shift IDs and offers a
 confirmed bulk action to add all saved presses to the active shift or discard
 all of them. The choice is confirmed once for the whole queue.
-During a trip the OLED shows the hold-to-end instruction and updates the
-two-second hold progress in the persistent bar. It also shows pending and
-completed trip-end states. The app syncs passenger and quota counts to the
-device and explains the physical button gesture on the trip screen.
+During a trip the OLED shows the hold-to-end instruction and updates progress
+only during the final two seconds of the three-second hold. It also shows
+pending and completed trip-end states. The app syncs passenger and quota counts
+to the device and explains the physical button gesture on the trip screen.
 
 ## Resetting obsolete pending events
 

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PassaGo - Bluetooth Pairing</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "background": "#fbf9f6",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "inverse-primary": "#ffaede",
+            "primary-fixed-dim": "#ffaede",
+            "error": "#ba1a1a",
+            "on-error-container": "#93000a",
+            "surface-container-highest": "#e4e2df",
+            "on-secondary-fixed": "#3e0021",
+            "on-tertiary-fixed-variant": "#334e21",
+            "on-primary-container": "#bc6e9f",
+            "tertiary": "#020a00",
+            "inverse-on-surface": "#f2f0ed",
+            "surface-tint": "#8d4674",
+            "on-primary-fixed": "#3b002d",
+            "secondary-container": "#dd1586",
+            "tertiary-fixed": "#ccedb0",
+            "primary-fixed": "#ffd8ec",
+            "on-surface": "#1b1c1a",
+            "surface-container": "#efeeeb",
+            "on-secondary": "#ffffff",
+            "on-surface-variant": "#51434a",
+            "inverse-surface": "#30312f",
+            "error-container": "#ffdad6",
+            "secondary": "#b3006a",
+            "tertiary-fixed-dim": "#b0d096",
+            "on-background": "#1b1c1a",
+            "on-secondary-fixed-variant": "#8d0052",
+            "on-primary-fixed-variant": "#712e5c",
+            "secondary-fixed-dim": "#ffb0cd",
+            "on-primary": "#ffffff",
+            "primary-container": "#410332",
+            "on-error": "#ffffff",
+            "primary": "#180011",
+            "outline-variant": "#d5c1ca",
+            "surface-dim": "#dbdad7",
+            "outline": "#83737a",
+            "surface-variant": "#e4e2df",
+            "surface-container-low": "#f5f3f0",
+            "on-tertiary-container": "#72905b",
+            "on-secondary-container": "#fffbff",
+            "surface-container-high": "#eae8e5",
+            "secondary-fixed": "#ffd9e4",
+            "tertiary-container": "#0d2500",
+            "surface-bright": "#fbf9f6",
+            "surface": "#fbf9f6",
+            "on-tertiary-fixed": "#0b2000"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "margin": "1rem",
+            "space-lg": "1.5rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "title-lg": [
+              "Roboto"
+            ],
+            "label-md": [
+              "Roboto"
+            ],
+            "label-sm": [
+              "Roboto"
+            ],
+            "headline-sm": [
+              "Roboto"
+            ],
+            "body-lg": [
+              "Roboto"
+            ],
+            "headline-lg": [
+              "Roboto"
+            ],
+            "headline-md": [
+              "Roboto"
+            ],
+            "body-md": [
+              "Roboto"
+            ],
+            "headline-lg-mobile": [
+              "Roboto"
+            ],
+            "title-md": [
+              "Roboto"
+            ],
+            "label-lg": [
+              "Roboto"
+            ],
+            "body-sm": [
+              "Roboto"
+            ]
+          },
+          "fontSize": {
+            "title-lg": [
+              "18px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "600"
+              }
+            ],
+            "label-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "letterSpacing": "0.02em",
+                "fontWeight": "500"
+              }
+            ],
+            "label-sm": [
+              "11px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.03em",
+                "fontWeight": "500"
+              }
+            ],
+            "headline-sm": [
+              "20px",
+              {
+                "lineHeight": "28px",
+                "fontWeight": "600"
+              }
+            ],
+            "body-lg": [
+              "16px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-lg": [
+              "36px",
+              {
+                "lineHeight": "44px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "700"
+              }
+            ],
+            "headline-md": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "fontWeight": "700"
+              }
+            ],
+            "body-md": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-lg-mobile": [
+              "28px",
+              {
+                "lineHeight": "36px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "700"
+              }
+            ],
+            "title-md": [
+              "16px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "600"
+              }
+            ],
+            "label-lg": [
+              "15px",
+              {
+                "lineHeight": "20px",
+                "letterSpacing": "0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-sm": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "400"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background dark:bg-primary text-on-surface dark:text-inverse-on-surface min-h-screen flex flex-col font-body-md antialiased selection:bg-secondary-container selection:text-on-secondary-container">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-10 w-full bg-surface-container-lowest dark:bg-inverse-surface flex justify-between items-center px-4 h-16">
+<div class="flex items-center gap-3">
+<button aria-label="Dashboard Speed" class="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-primary dark:text-inverse-primary hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" data-icon="speed" type="button">
+<span class="material-symbols-outlined">speed</span>
+</button>
+<span class="text-title-lg font-title-lg font-bold tracking-tight text-primary dark:text-inverse-primary">PassaGo</span>
+</div>
+<button aria-label="Settings" class="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150 ease-out" data-icon="settings" type="button">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</header>
+<!-- Driver Dashboard Background Content -->
+<main aria-hidden="true" class="flex-1 px-4 pt-4 pb-24 max-w-md mx-auto w-full flex flex-col gap-4">
+<!-- Driver Identity & Terminal Card -->
+<section class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 flex flex-col gap-2">
+<div class="flex items-center justify-between gap-2">
+<h1 class="text-title-lg font-title-lg text-on-surface dark:text-inverse-on-surface">Driver name • Body No. 000</h1>
+</div>
+<div class="flex items-center gap-2 text-body-md font-body-md text-on-surface-variant dark:text-surface-variant">
+<span class="material-symbols-outlined text-on-surface-variant dark:text-surface-variant" data-icon="location_on">location_on</span>
+<span>Terminal name</span>
+</div>
+</section>
+<!-- Bento Summary Grid -->
+<section class="grid grid-cols-2 gap-4">
+<div class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 flex flex-col justify-between gap-2">
+<span class="text-label-md font-label-md text-on-surface-variant dark:text-surface-variant">Trips</span>
+<span class="text-headline-md font-headline-md text-on-surface dark:text-inverse-on-surface">0 Trips</span>
+</div>
+<div class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 flex flex-col justify-between gap-2">
+<span class="text-label-md font-label-md text-on-surface-variant dark:text-surface-variant">Passengers</span>
+<span class="text-headline-md font-headline-md text-on-surface dark:text-inverse-on-surface">0 Passengers</span>
+</div>
+<div class="col-span-2 bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-4 flex items-center justify-between">
+<div class="flex flex-col gap-1">
+<span class="text-label-md font-label-md text-on-surface-variant dark:text-surface-variant">Fares</span>
+<span class="text-headline-lg-mobile font-headline-lg-mobile text-on-surface dark:text-inverse-on-surface">-- Fares</span>
+</div>
+<div class="w-12 h-12 rounded-xl bg-surface-container dark:bg-surface-variant flex items-center justify-center text-on-surface-variant dark:text-surface-variant">
+<span class="material-symbols-outlined" data-icon="payments">payments</span>
+</div>
+</div>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav aria-label="Primary Navigation" class="fixed bottom-0 left-0 w-full z-10 bg-surface-container-lowest dark:bg-inverse-surface flex justify-around items-center px-2 py-2 md:hidden">
+<a aria-current="page" class="flex flex-col items-center justify-center bg-secondary-container dark:bg-secondary text-on-secondary-container dark:text-on-secondary rounded-xl px-4 py-2 min-h-[48px] min-w-[48px] active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="text-label-md font-label-md">Dashboard</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-2 min-h-[48px] min-w-[48px] hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface rounded-xl active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined" data-icon="alt_route">alt_route</span>
+<span class="text-label-md font-label-md">Distribution</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-2 min-h-[48px] min-w-[48px] hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface rounded-xl active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined" data-icon="receipt_long">receipt_long</span>
+<span class="text-label-md font-label-md">Trips</span>
+</a>
+</nav>
+<!-- Dimmed Modal Scrim -->
+<div aria-describedby="bluetooth-off-desc" aria-labelledby="bluetooth-off-title" aria-modal="true" class="fixed inset-0 z-40 bg-primary/50 dark:bg-primary/70 flex items-end justify-center" role="dialog">
+<!-- Material 3 Modal Bottom Sheet -->
+<div class="w-full max-w-md bg-surface-container-lowest dark:bg-inverse-surface rounded-t-xl border-t border-x border-outline-variant dark:border-outline px-4 pt-3 pb-6 flex flex-col items-center text-center shadow-[0_-4px_12px_rgba(20,13,18,0.12)]">
+<!-- Drag Handle -->
+<div aria-hidden="true" class="w-8 h-1 rounded-full bg-outline-variant dark:bg-outline mb-6"></div>
+<!-- Bluetooth-disabled Icon in Soft Surface Circle -->
+<div class="w-16 h-16 rounded-full bg-surface-container dark:bg-surface-variant flex items-center justify-center mb-4">
+<span class="material-symbols-outlined text-on-surface-variant dark:text-inverse-on-surface text-[32px]" data-icon="bluetooth_disabled">bluetooth_disabled</span>
+</div>
+<!-- Bold Title -->
+<h2 class="text-headline-sm font-headline-sm text-on-surface dark:text-inverse-on-surface mb-2" id="bluetooth-off-title">
+        Bluetooth is turned off
+      </h2>
+<!-- Practical Explanation -->
+<p class="text-body-md font-body-md text-on-surface-variant dark:text-surface-variant max-w-xs mb-6" id="bluetooth-off-desc">
+        Turn on Bluetooth in your phone settings to pair with your PassaGo handlebar clicker.
+      </p>
+<!-- Action Buttons -->
+<div class="w-full flex flex-col gap-2">
+<button class="w-full min-h-[52px] bg-primary-container text-on-primary rounded-xl text-label-lg font-label-lg flex items-center justify-center px-4 active:scale-95 transition-all duration-150 ease-out" type="button">
+          Turn On Bluetooth
+        </button>
+<button class="w-full min-h-[48px] bg-transparent text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant rounded-xl text-label-lg font-label-lg flex items-center justify-center px-4 active:scale-95 transition-all duration-150 ease-out" type="button">
+          Cancel
+        </button>
+</div>
+</div>
+</div>
+</body></html>

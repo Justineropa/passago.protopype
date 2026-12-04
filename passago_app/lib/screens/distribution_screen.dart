@@ -22,86 +22,118 @@ class DistributionScreen extends StatelessWidget {
     final line = state.line;
     final next = state.nextInLine;
     final position = state.myPosition;
+    final shiftLabel = state.shift?.label;
+    final (assignmentTitle, assignmentDetail) = switch (state.phase) {
+      DriverPhase.inQueue => ('Waiting in queue', 'Waiting for next dispatch'),
+      DriverPhase.onTrip => ('On a trip', 'Passenger trip in progress'),
+      DriverPhase.onBreak => ('On break', 'You are not in the queue right now'),
+      DriverPhase.idle => (
+          'No active passenger assignment',
+          'Waiting for next dispatch',
+        ),
+    };
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        PgPanel(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Row(
             children: [
-              const StatusDot(color: PG.pink, size: 10),
-              const SizedBox(width: 8),
+              Icon(
+                Icons.location_on_outlined,
+                size: 18,
+                color: context.pg.body,
+              ),
+              const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  MockData.terminalName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: PG.ink,
-                  ),
+                  '${MockData.terminalName}'
+                  '${shiftLabel == null ? '' : ' • $shiftLabel Shift'}',
+                  style: TextStyle(fontSize: 13, color: context.pg.body),
                 ),
               ),
-              const Text(
-                'Live Queue',
-                style: TextStyle(fontSize: 12, color: PG.body),
-              ),
-              const SizedBox(width: 8),
-              const Icon(Icons.sync, size: 18, color: PG.magenta),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         PgPanel(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const PgTag(
-                'Drivers with fewer passengers are prioritized.',
-                background: PG.tint,
-                color: PG.magenta,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: context.pg.surface,
+                      borderRadius: BorderRadius.circular(PG.radius),
+                    ),
+                    child: Icon(
+                      state.phase == DriverPhase.onTrip
+                          ? Icons.local_taxi_outlined
+                          : Icons.hourglass_empty,
+                      color: context.pg.plum,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          assignmentTitle,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: context.pg.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          assignmentDetail,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: context.pg.body,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: PG.surface,
-                  border: Border.all(color: PG.borderSoft),
-                  borderRadius: BorderRadius.circular(PG.radius),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.balance,
-                      size: 22,
-                      color: PG.magenta,
+              Material(
+                color: context.pg.surface,
+                borderRadius: BorderRadius.circular(PG.radius),
+                clipBehavior: Clip.antiAlias,
+                child: ExpansionTile(
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  title: Text(
+                    'How priority works',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: context.pg.ink,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Queue dispatch rule',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                              color: PG.plum,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'Among the first $queueWindow drivers, the one '
-                            'with the fewest passengers goes next.',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              height: 1.4,
-                              color: PG.body,
-                            ),
-                          ),
-                        ],
+                  ),
+                  leading: Icon(Icons.info_outline, color: context.pg.magenta),
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Drivers are queued in arrival order. Among the first '
+                        '$queueWindow drivers, the one with the fewest '
+                        'passengers goes next.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: context.pg.body,
+                        ),
                       ),
                     ),
                   ],
@@ -110,46 +142,82 @@ class DistributionScreen extends StatelessWidget {
             ],
           ),
         ),
-        if (position == null) ...[
-          const SizedBox(height: 12),
-          const Text(
-            'You are not in the queue. Join from the Dashboard.',
-            style: TextStyle(fontSize: 13, color: PG.body),
+        const SizedBox(height: 12),
+        PgPanel(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          child: Text(
+            '${line.length} ${line.length == 1 ? 'driver' : 'drivers'} '
+            'waiting in line',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: context.pg.ink,
+            ),
           ),
-        ],
+        ),
         const SizedBox(height: 16),
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Flexible(
+            Expanded(
               child: Text(
-                'Tricycle Dispatch Line',
-                style: const TextStyle(
+                'Priority Queue',
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: PG.ink,
+                  color: context.pg.ink,
                 ),
               ),
             ),
             PgTag(
               '${line.length} in line',
-              background: PG.surfaceContainerHigh,
-              color: PG.body,
+              background: context.pg.surfaceContainerHigh,
+              color: context.pg.body,
             ),
           ],
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Arrival sequence',
-          style: TextStyle(fontSize: 11, color: PG.muted),
+        Text(
+          position == null
+              ? 'You are not currently in the queue. Join from the Dashboard.'
+              : 'Your position: $position',
+          style: TextStyle(fontSize: 12, color: context.pg.body),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         if (line.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child:
-                  Text('The line is empty.', style: TextStyle(color: PG.muted)),
+          PgPanel(
+            padding: const EdgeInsets.all(24),
+            color: context.pg.canvas,
+            child: Column(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: context.pg.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.local_taxi_outlined,
+                    color: context.pg.body,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'No drivers in queue yet',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: context.pg.ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Drivers at this terminal will appear here.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: context.pg.body),
+                ),
+              ],
             ),
           )
         else
@@ -184,10 +252,10 @@ class _DriverRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: PG.canvas,
+        color: context.pg.canvas,
         borderRadius: BorderRadius.circular(PG.radius),
         border: Border.all(
-          color: isNext ? PG.magenta : PG.borderSoft,
+          color: isNext ? context.pg.magenta : context.pg.borderSoft,
           width: isNext ? 2 : 1,
         ),
       ),
@@ -199,14 +267,14 @@ class _DriverRow extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: isNext
-                  ? PG.tint
+                  ? context.pg.tint
                   : entry.isMe
-                      ? PG.plum
-                      : PG.surface,
+                      ? context.pg.plum
+                      : context.pg.surface,
               borderRadius: BorderRadius.circular(PG.radius),
               border: isNext || entry.isMe
                   ? null
-                  : Border.all(color: PG.borderSoft),
+                  : Border.all(color: context.pg.borderSoft),
             ),
             child: Text(
               '#$rank',
@@ -214,10 +282,10 @@ class _DriverRow extends StatelessWidget {
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: isNext
-                    ? PG.magenta
+                    ? context.pg.magenta
                     : entry.isMe
-                        ? Colors.white
-                        : PG.ink,
+                        ? Theme.of(context).colorScheme.onPrimary
+                        : context.pg.ink,
               ),
             ),
           ),
@@ -232,36 +300,36 @@ class _DriverRow extends StatelessWidget {
                       child: Text(
                         entry.name,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color: PG.ink,
+                          color: context.pg.ink,
                         ),
                       ),
                     ),
                     if (entry.isMe) ...[
                       const SizedBox(width: 6),
-                      const PgTag(
+                      PgTag(
                         'You',
-                        background: PG.plum,
-                        color: Colors.white,
+                        background: context.pg.plum,
+                        color: Theme.of(context).colorScheme.onPrimary,
                       ),
                     ],
                     if (isNext) ...[
                       const SizedBox(width: 6),
-                      const PgTag(
+                      PgTag(
                         'Next',
-                        background: PG.magenta,
-                        color: Colors.white,
+                        background: context.pg.magenta,
+                        color: Theme.of(context).colorScheme.onSecondary,
                       ),
                     ],
                   ],
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Body No. ${entry.bodyNo} • ${entry.passengers} passengers '
+                  'Body No. ${entry.bodyNo} â€¢ ${entry.passengers} passengers '
                   'this shift',
-                  style: const TextStyle(fontSize: 11, color: PG.body),
+                  style: TextStyle(fontSize: 11, color: context.pg.body),
                 ),
               ],
             ),
@@ -269,8 +337,8 @@ class _DriverRow extends StatelessWidget {
           const SizedBox(width: 8),
           PgTag(
             eligible ? 'Top 3 eligible' : 'In queue',
-            background: isNext ? PG.tint : PG.surface,
-            color: isNext ? PG.magenta : PG.muted,
+            background: isNext ? context.pg.tint : context.pg.surface,
+            color: isNext ? context.pg.magenta : context.pg.muted,
           ),
         ],
       ),

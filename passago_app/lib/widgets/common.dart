@@ -29,7 +29,7 @@ class PgLogo extends StatelessWidget {
               fontSize: height * 0.8,
               fontWeight: FontWeight.w700,
               fontStyle: FontStyle.italic,
-              color: PG.magenta,
+              color: context.pg.magenta,
               height: 1,
             ),
           ),
@@ -63,10 +63,11 @@ class PgWordmark extends StatelessWidget {
                 fontSize: height * 0.6,
                 fontWeight: FontWeight.w700,
                 fontStyle: FontStyle.italic,
-                color: PG.plum,
+                color: context.pg.plum,
               ),
-              children: const [
-                TextSpan(text: 'Go', style: TextStyle(color: PG.magenta)),
+              children: [
+                TextSpan(
+                    text: 'Go', style: TextStyle(color: context.pg.magenta)),
               ],
             ),
           ),
@@ -79,7 +80,8 @@ class PgWordmark extends StatelessWidget {
 // -------------------------------------------------------------- app bar
 
 /// Flat top bar: optional back arrow, monogram, title, optional actions.
-AppBar pgAppBar({
+AppBar pgAppBar(
+  BuildContext context, {
   required String title,
   bool showLogo = true,
   VoidCallback? onBack,
@@ -88,14 +90,14 @@ AppBar pgAppBar({
   return AppBar(
     automaticallyImplyLeading: false,
     toolbarHeight: 56,
-    backgroundColor: PG.canvas,
+    backgroundColor: context.pg.canvas,
     surfaceTintColor: Colors.transparent,
     titleSpacing: onBack == null ? 16 : 0,
     leading: onBack == null
         ? null
         : IconButton(
             tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back, color: PG.body),
+            icon: Icon(Icons.arrow_back, color: context.pg.body),
             onPressed: onBack,
           ),
     title: Row(
@@ -108,19 +110,19 @@ AppBar pgAppBar({
           child: Text(
             title,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w500,
-              color: PG.ink,
+              color: context.pg.ink,
             ),
           ),
         ),
       ],
     ),
     actions: actions,
-    bottom: const PreferredSize(
+    bottom: PreferredSize(
       preferredSize: Size.fromHeight(1),
-      child: Divider(height: 1, thickness: 1, color: PG.border),
+      child: Divider(height: 1, thickness: 1, color: context.pg.border),
     ),
   );
 }
@@ -137,7 +139,7 @@ class PgButton extends StatelessWidget {
     this.icon,
     this.trailingIcon,
     this.outlined = false,
-    this.background = PG.plum,
+    this.background,
     this.height = 56,
   });
 
@@ -146,7 +148,7 @@ class PgButton extends StatelessWidget {
   final IconData? icon;
   final IconData? trailingIcon;
   final bool outlined;
-  final Color background;
+  final Color? background;
   final double height;
 
   @override
@@ -154,6 +156,12 @@ class PgButton extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(PG.radius),
     );
+    final buttonBackground = background ?? context.pg.plum;
+    final buttonForeground = buttonBackground == context.pg.magenta
+        ? Theme.of(context).colorScheme.onSecondary
+        : buttonBackground == context.pg.plum
+            ? Theme.of(context).colorScheme.onPrimary
+            : context.pg.ink;
 
     final content = Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -184,11 +192,13 @@ class PgButton extends StatelessWidget {
           ? OutlinedButton(
               onPressed: onPressed,
               style: OutlinedButton.styleFrom(
-                foregroundColor: PG.plum,
-                backgroundColor: PG.canvas,
-                disabledForegroundColor: PG.muted,
+                foregroundColor: context.pg.plum,
+                backgroundColor: context.pg.canvas,
+                disabledForegroundColor: context.pg.muted,
                 side: BorderSide(
-                  color: onPressed == null ? PG.borderSoft : PG.plum,
+                  color: onPressed == null
+                      ? context.pg.borderSoft
+                      : context.pg.plum,
                 ),
                 shape: shape,
               ),
@@ -197,10 +207,10 @@ class PgButton extends StatelessWidget {
           : FilledButton(
               onPressed: onPressed,
               style: FilledButton.styleFrom(
-                backgroundColor: background,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: PG.disabledFill,
-                disabledForegroundColor: PG.muted,
+                backgroundColor: buttonBackground,
+                foregroundColor: buttonForeground,
+                disabledBackgroundColor: context.pg.disabledFill,
+                disabledForegroundColor: context.pg.muted,
                 shape: shape,
                 elevation: 0,
               ),
@@ -222,7 +232,7 @@ class PgTextButton extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        foregroundColor: PG.magenta,
+        foregroundColor: context.pg.magenta,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 8),
       ),
@@ -242,25 +252,25 @@ class PgPanel extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.color = PG.canvas,
-    this.borderColor = PG.border,
+    this.color,
+    this.borderColor,
     this.onTap,
   });
 
   final Widget child;
   final EdgeInsets padding;
-  final Color color;
-  final Color borderColor;
+  final Color? color;
+  final Color? borderColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(PG.radius);
     return Material(
-      color: color,
+      color: color ?? context.pg.canvas,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: borderColor),
+        side: BorderSide(color: borderColor ?? context.pg.border),
       ),
       child: InkWell(
         borderRadius: radius,
@@ -276,20 +286,20 @@ class PgTag extends StatelessWidget {
   const PgTag(
     this.text, {
     super.key,
-    this.background = PG.surface,
-    this.color = PG.body,
+    this.background,
+    this.color,
   });
 
   final String text;
-  final Color background;
-  final Color color;
+  final Color? background;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: background,
+        color: background ?? context.pg.surface,
         borderRadius: BorderRadius.circular(PG.radiusSmall),
       ),
       child: Text(
@@ -297,7 +307,7 @@ class PgTag extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w500,
-          color: color,
+          color: color ?? context.pg.body,
         ),
       ),
     );
@@ -331,10 +341,10 @@ class SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w500,
-        color: PG.magenta,
+        color: context.pg.magenta,
       ),
     );
   }
@@ -358,7 +368,7 @@ class PgSegmented extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: PG.surface,
+        color: context.pg.surface,
         borderRadius: BorderRadius.circular(PG.radius),
       ),
       child: Row(
@@ -373,7 +383,7 @@ class PgSegmented extends StatelessWidget {
                   height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: i == selected ? PG.plum : Colors.transparent,
+                    color: i == selected ? context.pg.plum : Colors.transparent,
                     borderRadius: BorderRadius.circular(PG.radiusSmall),
                   ),
                   child: Text(
@@ -381,7 +391,9 @@ class PgSegmented extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: i == selected ? Colors.white : PG.body,
+                      color: i == selected
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : context.pg.body,
                     ),
                   ),
                 ),
@@ -411,39 +423,42 @@ class PgChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: PG.canvas,
+      color: context.pg.canvas,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(PG.radiusSmall),
         side: BorderSide(
-          color: selected ? PG.magenta : PG.border,
+          color: selected ? context.pg.magenta : context.pg.border,
           width: selected ? 1.5 : 1,
         ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(PG.radiusSmall),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 16,
-                  color: selected ? PG.magenta : PG.body,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: selected ? context.pg.magenta : context.pg.body,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: selected ? context.pg.magenta : context.pg.body,
+                  ),
                 ),
-                const SizedBox(width: 4),
               ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: selected ? PG.magenta : PG.body,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -467,12 +482,12 @@ Future<bool?> showConfirmDialog(
   return showDialog<bool>(
     context: context,
     builder: (dialogContext) => Dialog(
-      backgroundColor: PG.canvas,
+      backgroundColor: context.pg.canvas,
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: PG.border),
+        side: BorderSide(color: context.pg.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -484,30 +499,31 @@ Future<bool?> showConfirmDialog(
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: PG.surfaceContainer,
+                color: context.pg.surfaceContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.timer_off_outlined,
                 size: 28,
-                color: PG.plum,
+                color: context.pg.plum,
               ),
             ),
             const SizedBox(height: 14),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
-                color: PG.ink,
+                color: context.pg.ink,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, height: 1.4, color: PG.body),
+              style:
+                  TextStyle(fontSize: 14, height: 1.4, color: context.pg.body),
             ),
             if (detail != null) ...[
               const SizedBox(height: 16),

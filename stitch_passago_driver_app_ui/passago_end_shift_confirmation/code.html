@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PassaGo - End Shift Confirmation</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#334e21",
+            "on-tertiary": "#ffffff",
+            "tertiary-container": "#0d2500",
+            "surface-container-low": "#f5f3f0",
+            "background": "#fbf9f6",
+            "primary-fixed": "#ffd8ec",
+            "error": "#ba1a1a",
+            "surface-container": "#efeeeb",
+            "surface": "#fbf9f6",
+            "secondary-fixed-dim": "#ffb0cd",
+            "on-secondary-container": "#fffbff",
+            "on-primary": "#ffffff",
+            "on-surface": "#1b1c1a",
+            "on-primary-container": "#bc6e9f",
+            "secondary-fixed": "#ffd9e4",
+            "surface-bright": "#fbf9f6",
+            "tertiary-fixed": "#ccedb0",
+            "surface-tint": "#8d4674",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#3e0021",
+            "on-error-container": "#93000a",
+            "on-tertiary-container": "#72905b",
+            "on-primary-fixed": "#3b002d",
+            "outline-variant": "#d5c1ca",
+            "outline": "#83737a",
+            "surface-dim": "#dbdad7",
+            "secondary-container": "#dd1586",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "surface-variant": "#e4e2df",
+            "primary-container": "#410332",
+            "primary": "#180011",
+            "surface-container-high": "#eae8e5",
+            "tertiary-fixed-dim": "#b0d096",
+            "inverse-surface": "#30312f",
+            "surface-container-highest": "#e4e2df",
+            "on-secondary-fixed-variant": "#8d0052",
+            "on-background": "#1b1c1a",
+            "primary-fixed-dim": "#ffaede",
+            "secondary": "#b3006a",
+            "on-tertiary-fixed": "#0b2000",
+            "on-primary-fixed-variant": "#712e5c",
+            "inverse-primary": "#ffaede",
+            "tertiary": "#020a00",
+            "on-surface-variant": "#51434a",
+            "inverse-on-surface": "#f2f0ed"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "space-xl": "2rem",
+            "margin": "1rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "headline-md": ["Roboto"],
+            "title-lg": ["Roboto"],
+            "title-md": ["Roboto"],
+            "headline-sm": ["Roboto"],
+            "body-sm": ["Roboto"],
+            "body-lg": ["Roboto"],
+            "body-md": ["Roboto"],
+            "label-lg": ["Roboto"],
+            "headline-lg-mobile": ["Roboto"],
+            "label-md": ["Roboto"],
+            "label-sm": ["Roboto"],
+            "headline-lg": ["Roboto"]
+          },
+          "fontSize": {
+            "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-lg": ["15px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Roboto', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<div class="relative mx-auto min-h-screen max-w-md bg-surface flex flex-col justify-between overflow-hidden">
+<!-- Background Driver Dashboard (Dimmed behind modal) -->
+<div aria-hidden="true" class="flex flex-col flex-1 pb-24">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-10 bg-surface-container-lowest dark:bg-inverse-surface flex justify-between items-center w-full px-4 h-16">
+<div class="flex items-center gap-3">
+<button aria-label="Speed" class="flex items-center justify-center min-h-[48px] min-w-[48px] rounded-xl text-primary dark:text-inverse-primary hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" type="button">
+<span class="material-symbols-outlined">speed</span>
+</button>
+<span class="font-title-lg text-title-lg font-extrabold tracking-tight text-primary dark:text-inverse-primary">PassaGo</span>
+</div>
+<button aria-label="Settings" class="flex items-center justify-center min-h-[48px] min-w-[48px] rounded-xl text-on-surface-variant dark:text-surface-variant hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" type="button">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</header>
+<!-- Dashboard Content -->
+<main class="px-4 pt-4 space-y-4">
+<!-- Online Status Bar -->
+<div class="bg-surface-container-lowest rounded-xl p-4 border border-outline-variant flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="w-3 h-3 rounded-full bg-secondary-container"></span>
+<div>
+<p class="font-title-md text-title-md text-on-surface">Online • Active Queue</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">TODA Zone 04 • Tricycle #142</p>
+</div>
+</div>
+<div class="w-14 h-8 rounded-full bg-secondary-container p-1 flex items-center justify-end">
+<span class="w-6 h-6 rounded-full bg-on-secondary"></span>
+</div>
+</div>
+<!-- Fare Summary Banner -->
+<section class="bg-surface-container-lowest rounded-xl p-4 border border-outline-variant space-y-3">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Today's Earnings</span>
+<span class="font-label-md text-label-md text-secondary bg-secondary-fixed px-2.5 py-1 rounded-xl">12 Trips</span>
+</div>
+<p class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">₱ 1,240.00</p>
+<div class="grid grid-cols-2 gap-3 pt-2 border-t border-outline-variant">
+<div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Shift Duration</p>
+<p class="font-title-md text-title-md text-on-surface">6h 42m</p>
+</div>
+<div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Cash Collected</p>
+<p class="font-title-md text-title-md text-on-surface">₱ 980.00</p>
+</div>
+</div>
+</section>
+<!-- Recent Trips Card -->
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden">
+<div class="px-4 py-3 bg-surface-container-low flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-on-surface">Recent Trips</h2>
+<span class="font-label-md text-label-md text-on-surface-variant">Today</span>
+</div>
+<div class="divide-y divide-outline-variant">
+<div class="px-4 py-3.5 min-h-[56px] flex items-center justify-between">
+<div>
+<p class="font-body-md text-body-md text-on-surface font-medium">Public Market → Brgy. San Isidro</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">2:15 PM • 2.4 km</p>
+</div>
+<span class="font-title-md text-title-md text-on-surface">₱ 45.00</span>
+</div>
+<div class="px-4 py-3.5 min-h-[56px] flex items-center justify-between">
+<div>
+<p class="font-body-md text-body-md text-on-surface font-medium">Central Terminal → Mabini St.</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">1:40 PM • 1.8 km</p>
+</div>
+<span class="font-title-md text-title-md text-on-surface">₱ 35.00</span>
+</div>
+</div>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-10 bg-surface-container-lowest dark:bg-inverse-surface flex justify-around items-center px-2 py-2">
+<a class="flex flex-col items-center justify-center bg-secondary-container dark:bg-secondary text-on-secondary-container dark:text-on-secondary rounded-xl px-4 py-2 min-h-[48px] min-w-[48px] active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-2 min-h-[48px] min-w-[48px] hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined">alt_route</span>
+<span class="font-label-md text-label-md">Distribution</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-2 min-h-[48px] min-w-[48px] hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150 ease-out" href="#">
+<span class="material-symbols-outlined">receipt_long</span>
+<span class="font-label-md text-label-md">Trips</span>
+</a>
+</nav>
+</div>
+<!-- Dimmed Scrim Overlay -->
+<div aria-describedby="dialog-desc" aria-labelledby="dialog-title" aria-modal="true" class="fixed inset-0 z-40 mx-auto max-w-md bg-on-surface/50 flex items-center justify-center p-4" role="dialog">
+<!-- Centered Material 3 Confirmation Dialog -->
+<div class="w-full max-w-sm bg-surface-container-lowest dark:bg-inverse-surface rounded-xl border border-outline-variant dark:border-outline p-6 shadow-lg">
+<div class="space-y-3">
+<h1 class="font-headline-md text-headline-md text-on-surface dark:text-inverse-on-surface" id="dialog-title">
+            End Shift?
+          </h1>
+<p class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant" id="dialog-desc">
+            Ending your shift will finalize your trip records for today and remove you from the active queue.
+          </p>
+</div>
+<!-- 48dp+ Action Buttons -->
+<div class="mt-6 flex flex-col sm:flex-row gap-3">
+<button class="flex-1 min-h-[52px] px-4 rounded-xl border border-outline-variant dark:border-outline text-on-surface dark:text-inverse-on-surface font-label-lg text-label-lg hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" type="button">
+            Cancel
+          </button>
+<button class="flex-1 min-h-[52px] px-4 rounded-xl bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary active:scale-95 transition-all duration-150 ease-out" type="button">
+            End Shift
+          </button>
+</div>
+</div>
+</div>
+</div>
+</body></html>

@@ -8,54 +8,41 @@ import 'distribution_screen.dart';
 import 'settings_screen.dart';
 import 'trips_screen.dart';
 
-/// Holds the three screens that share the bottom navigation:
-/// Driver Dashboard (4), Passenger Distribution (5) and Trip Records (6).
-/// Settings opens from the gear icon in the top bar.
 class MainShell extends StatelessWidget {
   const MainShell({super.key});
-
-  static const _titles = [
-    'Driver Dashboard',
-    'Passenger Distribution',
-    'Trip Records',
-  ];
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-
     return Scaffold(
-      appBar: pgAppBar(
-        title: _titles[state.tabIndex],
+      appBar: AppBar(
+        toolbarHeight: 64,
+        titleSpacing: 16,
+        title: const PgWordmark(height: 30),
         actions: [
-          if (state.tabIndex == 2)
-            IconButton(
-              tooltip: 'Export records',
-              icon: const Icon(Icons.ios_share, size: 18),
-              style: IconButton.styleFrom(
-                foregroundColor: PG.body,
-                backgroundColor: PG.surfaceContainer,
-                minimumSize: const Size(36, 36),
-                maximumSize: const Size(36, 36),
-                padding: EdgeInsets.zero,
-                shape: const CircleBorder(),
-              ),
-              onPressed: () => showInfoSnack(
-                context,
-                'Export is not available in this prototype yet.',
-              ),
+          IconButton(
+            tooltip: Theme.of(context).brightness == Brightness.dark
+                ? 'Switch to light theme'
+                : 'Switch to dark theme',
+            onPressed: () {
+              final mode = Theme.of(context).brightness == Brightness.dark
+                  ? ThemeMode.light
+                  : ThemeMode.dark;
+              state.setThemeMode(mode).catchError((Object error) {
+                if (context.mounted) {
+                  showInfoSnack(context, 'Could not save appearance setting.');
+                }
+              });
+            },
+            icon: Icon(
+              Theme.of(context).brightness == Brightness.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
             ),
+          ),
           IconButton(
             tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined, size: 18),
-            style: IconButton.styleFrom(
-              foregroundColor: PG.body,
-              backgroundColor: PG.surfaceContainer,
-              minimumSize: const Size(36, 36),
-              maximumSize: const Size(36, 36),
-              padding: EdgeInsets.zero,
-              shape: const CircleBorder(),
-            ),
+            icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
             ),
@@ -63,47 +50,134 @@ class MainShell extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      // IndexedStack keeps each tab alive, so scroll positions are kept.
-      body: IndexedStack(
-        index: state.tabIndex,
-        children: const [
-          DashboardScreen(),
-          DistributionScreen(),
-          TripsScreen(),
-        ],
-      ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: PG.border)),
+      body: LayoutBuilder(
+        builder: (context, constraints) => Center(
+          child: SizedBox(
+            width: constraints.maxWidth > 448 ? 448 : constraints.maxWidth,
+            height: constraints.maxHeight,
+            child: IndexedStack(
+              index: state.tabIndex,
+              children: const [
+                DashboardScreen(),
+                DistributionScreen(),
+                TripsScreen(),
+              ],
+            ),
+          ),
         ),
-        child: BottomNavigationBar(
-          currentIndex: state.tabIndex,
-          onTap: state.setTab,
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: PG.canvas,
-          elevation: 0,
-          selectedItemColor: PG.magenta,
-          unselectedItemColor: PG.muted,
-          selectedLabelStyle:
-              const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-          unselectedLabelStyle: const TextStyle(fontSize: 12),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.dashboard_outlined),
-              activeIcon: Icon(Icons.dashboard),
-              label: 'Dashboard',
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: _PassaGoNavigationBar(
+          selectedIndex: state.tabIndex,
+          onSelected: state.setTab,
+        ),
+      ),
+    );
+  }
+}
+
+class _PassaGoNavigationBar extends StatelessWidget {
+  const _PassaGoNavigationBar({
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  static const _items = [
+    (Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
+    (Icons.alt_route_outlined, Icons.alt_route, 'Distribution'),
+    (Icons.receipt_long_outlined, Icons.receipt_long, 'Trips'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 64,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.pg.canvas,
+          border: Border(top: BorderSide(color: context.pg.borderSoft)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: [
+              for (var index = 0; index < _items.length; index++)
+                Expanded(
+                  child: _NavigationItem(
+                    icon: selectedIndex == index
+                        ? _items[index].$2
+                        : _items[index].$1,
+                    label: _items[index].$3,
+                    selected: selectedIndex == index,
+                    onTap: () => onSelected(index),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavigationItem extends StatelessWidget {
+  const _NavigationItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground =
+        selected ? Theme.of(context).colorScheme.onSecondary : context.pg.body;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Center(
+        child: Material(
+          color: selected ? context.pg.magenta : Colors.transparent,
+          borderRadius: BorderRadius.circular(PG.radius),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(PG.radius),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 20, color: foreground),
+                    const SizedBox(height: 1),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        color: foreground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.pie_chart_outline),
-              activeIcon: Icon(Icons.pie_chart),
-              label: 'Distribution',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long_outlined),
-              activeIcon: Icon(Icons.receipt_long),
-              label: 'Trips',
-            ),
-          ],
+          ),
         ),
       ),
     );

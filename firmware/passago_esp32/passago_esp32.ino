@@ -42,7 +42,10 @@ static const size_t EVENT_PACKET_SIZE = 18;
 static const size_t QUEUE_RECORD_SIZE = 20;
 static const size_t QUEUE_CAPACITY = 200;
 static const uint32_t MAGIC = 0x5047414F;
-static const uint32_t HOLD_TO_END_TRIP_MS = 2000;
+static const uint32_t HOLD_ARM_DELAY_MS = 1000;
+static const uint32_t HOLD_PROGRESS_MS = 2000;
+static const uint32_t HOLD_TO_END_TRIP_MS =
+    HOLD_ARM_DELAY_MS + HOLD_PROGRESS_MS;
 static const uint32_t TRIP_END_RETRY_MS = 2000;
 
 struct PendingEvent {
@@ -76,6 +79,7 @@ volatile bool eventsSubscriptionPending = false;
 volatile bool shiftSyncReceived = false;
 volatile int disconnectReason = 0;
 bool lastAckDisplayed = false;
+bool lastAckWasTripEnd = false;
 portMUX_TYPE callbackMux = portMUX_INITIALIZER_UNLOCKED;
 volatile bool connectedEventPending = false;
 volatile bool disconnectedEventPending = false;
@@ -98,7 +102,9 @@ bool lastButtonLevel = HIGH;
 bool buttonPressPending = false;
 bool buttonPressStartedOnTrip = false;
 bool buttonPressLongTriggered = false;
+bool buttonReleaseTiming = false;
 uint32_t buttonPressedAtMs = 0;
+uint32_t buttonReleasedAtMs = 0;
 uint32_t lastDebounceMs = 0;
 uint32_t lastTripEndNotifyMs = 0;
 uint32_t lastRetransmitMs = 0;
@@ -170,27 +176,33 @@ void renderDisplay() {
     drawCenteredText("WAITING FOR APP", 25, 1);
   } else if (strcmp(displayTitle, "TRIP ENDED") == 0) {
     drawCenteredText("APP CONFIRMED", 25, 1);
+  } else if (strcmp(displayTitle, "REGISTERED") == 0) {
+    // Keep passenger confirmation clear of trip-hold instructions.
   } else if (buttonPressPending && buttonPressStartedOnTrip &&
              !buttonPressLongTriggered) {
-    drawCenteredText("RELEASE TO CANCEL", 25, 1);
+    const uint32_t elapsed = millis() - buttonPressedAtMs;
+    drawCenteredText(elapsed < HOLD_ARM_DELAY_MS ? "HOLD 1S TO START"
+                                                 : "RELEASE TO CANCEL",
+                     25, 1);
   } else if (tripActive) {
-    drawCenteredText("HOLD 2S TO END", 25, 1);
+    drawCenteredText("HOLD 1S, THEN 2S", 25, 1);
   } else if (activeShift) {
     drawCenteredText("HOLD TO END DURING TRIP", 25, 1);
   } else {
     drawCenteredText("WAIT FOR APP SHIFT", 25, 1);
   }
 
-  display.setCursor(4, 38);
-  display.print("HOLD");
-  display.drawRect(32, 36, 92, 10, SSD1306_WHITE);
-  if (buttonPressPending && buttonPressStartedOnTrip) {
+  if (buttonPressPending && buttonPressStartedOnTrip &&
+      !buttonPressLongTriggered &&
+      millis() - buttonPressedAtMs >= HOLD_ARM_DELAY_MS) {
     const uint32_t elapsed = millis() - buttonPressedAtMs;
-    const uint32_t bounded = elapsed > HOLD_TO_END_TRIP_MS
-                                 ? HOLD_TO_END_TRIP_MS
-                                 : elapsed;
-    const int progress = (bounded * 88) / HOLD_TO_END_TRIP_MS;
-    if (progress > 0) display.fillRect(34, 38, progress, 6, SSD1306_WHITE);
+    const uint32_t progressElapsed = elapsed - HOLD_ARM_DELAY_MS;
+    const uint32_t bounded = progressElapsed > HOLD_PROGRESS_MS
+                                 ? HOLD_PROGRESS_MS
+                                 : progressElapsed;
+    const int progress = (bounded * 92) / HOLD_PROGRESS_MS;
+    display.drawRect(16, 36, 96, 10, SSD1306_WHITE);
+    if (progress > 0) display.fillRect(18, 38, progress, 6, SSD1306_WHITE);
   }
 
   display.drawLine(0, 52, 127, 52, SSD1306_WHITE);
@@ -223,6 +235,8 @@ void drawCurrentState() {
       drawState("TRIP END PENDING",
                 queueCount > 0 ? "QUEUE FIRST" : nullptr);
     }
+  } else if (lastAckDisplayed) {
+    drawState(lastAckWasTripEnd ? "TRIP ENDED" : "REGISTERED");
   } else if (queueCount > 0) {
     if (!connected) {
       drawState("WAITING FOR APP");
@@ -242,6 +256,8 @@ void drawCurrentState() {
 
 void updateHoldProgress() {
   if (!displayAvailable || !buttonPressPending || !buttonPressStartedOnTrip ||
+      buttonPressLongTriggered ||
+      millis() - buttonPressedAtMs < HOLD_ARM_DELAY_MS ||
       millis() - lastDisplayFrameMs < 50) {
     return;
   }
@@ -845,6 +861,7 @@ void loop() {
         if (clearPendingTripEnd()) {
           Serial.println("Trip-end request acknowledged by app state sync");
           lastAckDisplayed = true;
+          lastAckWasTripEnd = true;
           registeredUntilMs = millis() + 1500;
           drawState("TRIP ENDED");
         } else {
@@ -878,6 +895,14 @@ void loop() {
               if (result == ACK_RESULT_DISCARD) {
                 Serial.printf("Discarded pending event %lu by app request\n",
                               (unsigned long)ackSequence);
+                lastAckDisplayed = false;
+                lastAckWasTripEnd = false;
+                registeredUntilMs = 0;
+              } else {
+                lastAckDisplayed = !buttonPressPending;
+                lastAckWasTripEnd = false;
+                registeredUntilMs =
+                    lastAckDisplayed ? millis() + 1500 : 0;
               }
               drawCurrentState();
               publishStatus();
@@ -937,8 +962,16 @@ void loop() {
 
   const bool buttonLevel = digitalRead(BUTTON_PIN) == LOW ? LOW : HIGH;
   uint32_t now = millis();
+  if (buttonPressPending) {
+    if (buttonLevel == HIGH && !buttonReleaseTiming) {
+      buttonReleaseTiming = true;
+      buttonReleasedAtMs = now;
+    } else if (buttonLevel == LOW) {
+      buttonReleaseTiming = false;
+    }
+  }
   if (buttonPressPending && buttonPressStartedOnTrip &&
-      !buttonPressLongTriggered &&
+      buttonLevel == LOW && !buttonPressLongTriggered &&
       now - buttonPressedAtMs >= HOLD_TO_END_TRIP_MS) {
     buttonPressLongTriggered = true;
     if (storePendingTripEnd()) {
@@ -954,17 +987,34 @@ void loop() {
     lastDebounceMs = now;
     lastButtonLevel = buttonLevel;
     if (buttonLevel == LOW) {
+      lastAckDisplayed = false;
+      lastAckWasTripEnd = false;
+      registeredUntilMs = 0;
       buttonPressPending = true;
       buttonPressStartedOnTrip = tripActive;
       buttonPressLongTriggered = false;
+      buttonReleaseTiming = false;
       buttonPressedAtMs = now;
       Serial.printf("Button pressed; activeShift=%u, tripActive=%u\n",
                     activeShift ? 1 : 0, tripActive ? 1 : 0);
-      if (buttonPressStartedOnTrip) drawState("HOLD TO END");
+      if (buttonPressStartedOnTrip) drawCurrentState();
     } else if (buttonPressPending) {
-      const uint32_t pressDuration = now - buttonPressedAtMs;
+      const uint32_t releasedAt =
+          buttonReleaseTiming ? buttonReleasedAtMs : now;
+      const uint32_t pressDuration = releasedAt - buttonPressedAtMs;
       buttonPressPending = false;
-      if (buttonPressLongTriggered) {
+      if (buttonPressLongTriggered ||
+          (buttonPressStartedOnTrip &&
+           pressDuration >= HOLD_TO_END_TRIP_MS)) {
+        if (!buttonPressLongTriggered) {
+          buttonPressLongTriggered = true;
+          if (storePendingTripEnd()) {
+            notifyTripEnd();
+          } else {
+            Serial.println("Could not save trip-end request");
+            drawState("STORAGE ERROR", "TRIP END");
+          }
+        }
         Serial.printf("Trip-end hold released after %lu ms\n",
                       (unsigned long)pressDuration);
       } else {
@@ -974,6 +1024,7 @@ void loop() {
       }
       buttonPressStartedOnTrip = false;
       buttonPressLongTriggered = false;
+      buttonReleaseTiming = false;
       drawCurrentState();
     }
   }
@@ -990,6 +1041,7 @@ void loop() {
 
   if (lastAckDisplayed && (int32_t)(now - registeredUntilMs) >= 0) {
     lastAckDisplayed = false;
+    lastAckWasTripEnd = false;
     registeredUntilMs = 0;
     drawCurrentState();
   }

@@ -1,0 +1,200 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>PassaGo - Scan Terminal QR</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed": "#ccedb0",
+            "surface-variant": "#e4e2df",
+            "surface-dim": "#dbdad7",
+            "on-surface": "#1b1c1a",
+            "on-primary-fixed": "#3b002d",
+            "primary-fixed": "#ffd8ec",
+            "on-secondary-fixed-variant": "#8d0052",
+            "inverse-surface": "#30312f",
+            "secondary-fixed": "#ffd9e4",
+            "background": "#fbf9f6",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-high": "#eae8e5",
+            "primary-container": "#410332",
+            "on-primary-fixed-variant": "#712e5c",
+            "on-surface-variant": "#51434a",
+            "inverse-primary": "#ffaede",
+            "primary-fixed-dim": "#ffaede",
+            "on-tertiary-fixed-variant": "#334e21",
+            "tertiary-container": "#0d2500",
+            "inverse-on-surface": "#f2f0ed",
+            "error-container": "#ffdad6",
+            "tertiary-fixed-dim": "#b0d096",
+            "outline-variant": "#d5c1ca",
+            "surface": "#fbf9f6",
+            "on-error": "#ffffff",
+            "primary": "#180011",
+            "secondary-fixed-dim": "#ffb0cd",
+            "tertiary": "#020a00",
+            "error": "#ba1a1a",
+            "outline": "#83737a",
+            "on-secondary-fixed": "#3e0021",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "surface-tint": "#8d4674",
+            "surface-bright": "#fbf9f6",
+            "on-tertiary-fixed": "#0b2000",
+            "surface-container-highest": "#e4e2df",
+            "on-primary-container": "#bc6e9f",
+            "on-background": "#1b1c1a",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-container": "#72905b",
+            "secondary": "#b3006a",
+            "surface-container-low": "#f5f3f0",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#dd1586",
+            "on-secondary-container": "#fffbff",
+            "surface-container": "#efeeeb"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-xl": "2rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Roboto"],
+            "headline-md": ["Roboto"],
+            "body-md": ["Roboto"],
+            "headline-sm": ["Roboto"],
+            "title-lg": ["Roboto"],
+            "headline-lg": ["Roboto"],
+            "label-md": ["Roboto"],
+            "label-lg": ["Roboto"],
+            "headline-lg-mobile": ["Roboto"],
+            "body-lg": ["Roboto"],
+            "label-sm": ["Roboto"],
+            "title-md": ["Roboto"]
+          },
+          "fontSize": {
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "label-lg": ["15px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    @keyframes scanLineMove {
+      0%, 100% {
+        transform: translateY(12px);
+        opacity: 0.85;
+      }
+      50% {
+        transform: translateY(236px);
+        opacity: 1;
+      }
+    }
+    .animate-scan-line {
+      animation: scanLineMove 2.6s ease-in-out infinite;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-primary text-on-primary min-h-screen w-full overflow-hidden relative select-none">
+<!-- Full-Screen Camera Viewfinder Simulation -->
+<div class="fixed inset-0 w-full h-full z-0">
+
+<!-- Dark Overlay -->
+<div class="absolute inset-0 bg-primary/70"></div>
+</div>
+<!-- Main UI Layer -->
+<div class="relative z-10 flex flex-col justify-between min-h-screen w-full">
+<!-- Top App Bar -->
+<header class="flex items-center justify-between w-full px-4 h-16 bg-primary/80">
+<div class="flex items-center gap-2">
+<button aria-label="Back" class="flex items-center justify-center min-h-[48px] min-w-[48px] rounded-xl text-on-primary hover:bg-surface-container-lowest/10 active:scale-95 transition-all duration-150 ease-out" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h1 class="font-title-lg text-title-lg text-on-primary tracking-tight">Scan Terminal QR</h1>
+</div>
+<div class="min-w-[48px]"></div>
+</header>
+<!-- Center Scan Frame & Instruction -->
+<main class="flex-1 flex flex-col items-center justify-center px-4 py-6">
+<!-- Crisp Rounded Square Scan Frame -->
+<div class="relative w-64 h-64 rounded-xl bg-surface-container-lowest/5 border border-outline-variant/30 overflow-hidden">
+<!-- Corner Brackets (Vibrant Magenta: secondary-container) -->
+<div class="absolute top-0 left-0 w-9 h-9 border-t-4 border-l-4 border-secondary-container rounded-tl-xl"></div>
+<div class="absolute top-0 right-0 w-9 h-9 border-t-4 border-r-4 border-secondary-container rounded-tr-xl"></div>
+<div class="absolute bottom-0 left-0 w-9 h-9 border-b-4 border-l-4 border-secondary-container rounded-bl-xl"></div>
+<div class="absolute bottom-0 right-0 w-9 h-9 border-b-4 border-r-4 border-secondary-container rounded-br-xl"></div>
+<!-- Subtle Animated Scan Line -->
+<div class="animate-scan-line w-full px-3">
+<div class="h-0.5 w-full bg-secondary-container rounded-full"></div>
+</div>
+</div>
+<!-- Clear Instruction Text -->
+<p class="mt-6 max-w-xs text-center font-body-lg text-body-lg text-on-primary">
+        Point your camera at the terminal QR code to join the queue.
+      </p>
+</main>
+<!-- Bottom Bar with Flashlight Toggle -->
+<footer class="w-full px-4 pb-8 pt-4 flex items-center justify-center bg-primary/80">
+<button aria-pressed="false" class="flex items-center justify-center gap-3 min-h-[48px] min-w-[48px] px-6 py-3 rounded-xl bg-surface-container-lowest text-on-surface font-label-lg text-label-lg active:scale-95 transition-all duration-150 ease-out" id="flashlight-btn" type="button">
+<span class="material-symbols-outlined" id="flashlight-icon">flashlight_off</span>
+<span>Flashlight</span>
+</button>
+</footer>
+</div>
+<script>
+    const flashlightBtn = document.getElementById('flashlight-btn');
+    const flashlightIcon = document.getElementById('flashlight-icon');
+
+    flashlightBtn.addEventListener('click', () => {
+      const isActive = flashlightBtn.getAttribute('aria-pressed') === 'true';
+      const nextState = !isActive;
+
+      flashlightBtn.setAttribute('aria-pressed', String(nextState));
+
+      if (nextState) {
+        flashlightIcon.textContent = 'flashlight_on';
+        flashlightBtn.classList.remove('bg-surface-container-lowest', 'text-on-surface');
+        flashlightBtn.classList.add('bg-secondary-container', 'text-on-secondary-container');
+      } else {
+        flashlightIcon.textContent = 'flashlight_off';
+        flashlightBtn.classList.remove('bg-secondary-container', 'text-on-secondary-container');
+        flashlightBtn.classList.add('bg-surface-container-lowest', 'text-on-surface');
+      }
+    });
+  </script>
+</body></html>

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PassaGo - Trip Mode</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed": "#ccedb0",
+            "surface-variant": "#e4e2df",
+            "surface-dim": "#dbdad7",
+            "on-surface": "#1b1c1a",
+            "on-primary-fixed": "#3b002d",
+            "primary-fixed": "#ffd8ec",
+            "on-secondary-fixed-variant": "#8d0052",
+            "inverse-surface": "#30312f",
+            "secondary-fixed": "#ffd9e4",
+            "background": "#fbf9f6",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-high": "#eae8e5",
+            "primary-container": "#410332",
+            "on-primary-fixed-variant": "#712e5c",
+            "on-surface-variant": "#51434a",
+            "inverse-primary": "#ffaede",
+            "primary-fixed-dim": "#ffaede",
+            "on-tertiary-fixed-variant": "#334e21",
+            "tertiary-container": "#0d2500",
+            "inverse-on-surface": "#f2f0ed",
+            "error-container": "#ffdad6",
+            "tertiary-fixed-dim": "#b0d096",
+            "outline-variant": "#d5c1ca",
+            "surface": "#fbf9f6",
+            "on-error": "#ffffff",
+            "primary": "#180011",
+            "secondary-fixed-dim": "#ffb0cd",
+            "tertiary": "#020a00",
+            "error": "#ba1a1a",
+            "outline": "#83737a",
+            "on-secondary-fixed": "#3e0021",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "surface-tint": "#8d4674",
+            "surface-bright": "#fbf9f6",
+            "on-tertiary-fixed": "#0b2000",
+            "surface-container-highest": "#e4e2df",
+            "on-primary-container": "#bc6e9f",
+            "on-background": "#1b1c1a",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-container": "#72905b",
+            "secondary": "#b3006a",
+            "surface-container-low": "#f5f3f0",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#dd1586",
+            "on-secondary-container": "#fffbff",
+            "surface-container": "#efeeeb"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-xl": "2rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Roboto"],
+            "headline-md": ["Roboto"],
+            "body-md": ["Roboto"],
+            "headline-sm": ["Roboto"],
+            "title-lg": ["Roboto"],
+            "headline-lg": ["Roboto"],
+            "label-md": ["Roboto"],
+            "label-lg": ["Roboto"],
+            "headline-lg-mobile": ["Roboto"],
+            "body-lg": ["Roboto"],
+            "label-sm": ["Roboto"],
+            "title-md": ["Roboto"]
+          },
+          "fontSize": {
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "label-lg": ["15px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background dark:bg-primary dark:text-inverse-on-surface min-h-screen flex flex-col justify-between antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<!-- TopAppBar (Task-Focused: Back/Close, Title, Status Pill, No Border) -->
+<header class="sticky top-0 z-40 w-full bg-surface-container-lowest dark:bg-inverse-surface shadow-sm transition-colors duration-150">
+<div class="max-w-lg mx-auto flex items-center justify-between h-16 px-4">
+<div class="flex items-center gap-2">
+<button aria-label="Close Trip Mode" class="min-h-[48px] min-w-[48px] -ml-2 flex items-center justify-center rounded-xl text-on-surface dark:text-inverse-on-surface hover:bg-surface-container dark:hover:bg-surface-variant active:scale-95 transition-all duration-150 ease-out" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h1 class="font-title-lg text-title-lg font-bold tracking-tight text-primary dark:text-inverse-primary">Trip Mode</h1>
+</div>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-md text-label-md">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-fixed-variant animate-pulse"></span>
+          On Trip
+        </span>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 w-full max-w-lg mx-auto px-4 py-6 flex flex-col justify-between gap-6">
+<!-- Primary Passenger Counter & Quota Card -->
+<section class="bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-6 flex flex-col gap-6">
+<!-- Passenger Onboard Counter -->
+<div class="flex flex-col items-center text-center py-2">
+<span class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary dark:text-inverse-primary tabular-nums select-none" id="passenger-count" style="font-size: 64px; line-height: 72px;">0</span>
+<span class="font-title-md text-title-md text-on-surface-variant dark:text-surface-variant mt-1">passengers onboard</span>
+</div>
+<!-- Daily Quota Progress -->
+<div class="flex flex-col gap-2 pt-4 border-t border-outline-variant dark:border-outline">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant">Daily Quota</span>
+<span class="font-label-lg text-label-lg text-on-surface dark:text-inverse-on-surface tabular-nums" id="quota-label">0 / 0 passengers</span>
+</div>
+<div class="w-full h-3 bg-surface-container-high dark:bg-surface-variant rounded-full overflow-hidden">
+<div class="h-full bg-secondary rounded-full transition-all duration-200 ease-out" id="quota-bar" style="width: 0%;"></div>
+</div>
+</div>
+<!-- ESP32 Clicker Status -->
+<div class="flex items-center justify-between bg-surface-container-low dark:bg-primary rounded-xl px-4 py-3 border border-outline-variant dark:border-outline">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary dark:text-inverse-primary">bluetooth_connected</span>
+<div class="flex flex-col">
+<span class="font-label-lg text-label-lg text-on-surface dark:text-inverse-on-surface">Clicker: Connected</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant dark:text-surface-variant">Press clicker or tap below</span>
+</div>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant">--</span>
+</div>
+</section>
+<!-- Tactile Driver Controls -->
+<section class="flex flex-col gap-3">
+<div class="flex items-stretch gap-3">
+<!-- Secondary -1 Undo Button -->
+<button aria-label="Remove 1 passenger" class="min-h-[56px] min-w-[72px] px-4 rounded-xl border border-outline-variant dark:border-outline bg-surface-container-lowest dark:bg-inverse-surface text-on-surface dark:text-inverse-on-surface font-title-lg text-title-lg flex items-center justify-center gap-1 hover:bg-surface-container dark:hover:bg-surface-variant active:scale-[0.98] transition-all duration-150 ease-out disabled:opacity-40" disabled="" id="btn-minus" type="button">
+<span class="material-symbols-outlined">remove</span>
+<span>1</span>
+</button>
+<!-- Primary +1 Passenger Button -->
+<button class="flex-1 min-h-[56px] px-6 rounded-xl bg-primary-container text-on-primary font-title-lg text-title-lg flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.98] transition-all duration-150 ease-out" id="btn-plus" type="button">
+<span class="material-symbols-outlined">person_add</span>
+<span>+1 Passenger</span>
+</button>
+</div>
+</section>
+<!-- Bottom Section: Hold to End Trip -->
+<section class="pt-2 pb-4">
+<button class="relative w-full min-h-[56px] rounded-xl bg-secondary text-on-secondary font-title-lg text-title-lg overflow-hidden flex items-center justify-center gap-2 active:scale-[0.98] transition-transform duration-150 ease-out select-none" id="btn-end-trip" type="button">
+<span class="absolute inset-y-0 left-0 bg-primary-container opacity-40 w-0 transition-none" id="end-trip-progress"></span>
+<span class="relative z-10 material-symbols-outlined">stop_circle</span>
+<span class="relative z-10" id="end-trip-label">Hold to End Trip</span>
+</button>
+</section>
+</main>
+<script>
+    (function () {
+      let count = 0;
+      const countEl = document.getElementById('passenger-count');
+      const quotaLabel = document.getElementById('quota-label');
+      const btnPlus = document.getElementById('btn-plus');
+      const btnMinus = document.getElementById('btn-minus');
+
+      function updateUI() {
+        countEl.textContent = count;
+        quotaLabel.textContent = count + ' / 0 passengers';
+        btnMinus.disabled = count <= 0;
+      }
+
+      btnPlus.addEventListener('click', function () {
+        count += 1;
+        updateUI();
+      });
+
+      btnMinus.addEventListener('click', function () {
+        if (count > 0) {
+          count -= 1;
+          updateUI();
+        }
+      });
+
+      // Hold to End Trip interaction
+      const endBtn = document.getElementById('btn-end-trip');
+      const progressEl = document.getElementById('end-trip-progress');
+      const endLabel = document.getElementById('end-trip-label');
+      let holdTimer = null;
+      let startTime = 0;
+      const HOLD_DURATION = 1200;
+
+      function startHold(e) {
+        e.preventDefault();
+        startTime = Date.now();
+        endLabel.textContent = 'Holding...';
+        progressEl.style.transition = `width ${HOLD_DURATION}ms linear`;
+        progressEl.style.width = '100%';
+
+        holdTimer = setTimeout(function () {
+          endLabel.textContent = 'Trip Ended';
+          progressEl.style.width = '100%';
+        }, HOLD_DURATION);
+      }
+
+      function cancelHold() {
+        if (holdTimer) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+        if (Date.now() - startTime < HOLD_DURATION) {
+          progressEl.style.transition = 'width 150ms ease-out';
+          progressEl.style.width = '0%';
+          endLabel.textContent = 'Hold to End Trip';
+        }
+      }
+
+      endBtn.addEventListener('pointerdown', startHold);
+      endBtn.addEventListener('pointerup', cancelHold);
+      endBtn.addEventListener('pointerleave', cancelHold);
+      endBtn.addEventListener('pointercancel', cancelHold);
+    })();
+  </script>
+</body></html>

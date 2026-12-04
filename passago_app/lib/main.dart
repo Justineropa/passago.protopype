@@ -27,9 +27,9 @@ class _PassaGoAppState extends State<PassaGoApp> {
   late final PassengerButtonService _button =
       widget.buttonService ?? RealBleButtonService();
   late final AppState _state = AppState(
-        _button,
-        ledger: SqliteEventLedger(),
-      );
+    _button,
+    ledger: SqliteEventLedger(),
+  );
 
   @override
   void dispose() {
@@ -41,25 +41,22 @@ class _PassaGoAppState extends State<PassaGoApp> {
   Widget build(BuildContext context) {
     return AppScope(
       state: _state,
-      child: MaterialApp(
-        title: 'PassaGo',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
-        // The app stays in its light design even when the phone is in dark
-        // mode. All colors are in theme.dart, so a dark theme can be added
-        // later in one place.
-        themeMode: ThemeMode.light,
-        // The "Text size" setting scales all text.
-        builder: (context, child) {
-          final large = AppScope.of(context).largeText;
-          return MediaQuery(
+      child: AnimatedBuilder(
+        animation: _state,
+        builder: (context, _) => MaterialApp(
+          title: 'PassaGo',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
+          themeMode: _state.themeMode,
+          builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(large ? 1.2 : 1.0),
+              textScaler: TextScaler.linear(_state.largeText ? 1.2 : 1.0),
             ),
             child: child ?? const SizedBox.shrink(),
-          );
-        },
-        home: const WelcomeScreen(),
+          ),
+          home: const WelcomeScreen(),
+        ),
       ),
     );
   }

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PassaGo - Shift Summary</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#334e21",
+            "on-tertiary": "#ffffff",
+            "tertiary-container": "#0d2500",
+            "surface-container-low": "#f5f3f0",
+            "background": "#fbf9f6",
+            "primary-fixed": "#ffd8ec",
+            "error": "#ba1a1a",
+            "surface-container": "#efeeeb",
+            "surface": "#fbf9f6",
+            "secondary-fixed-dim": "#ffb0cd",
+            "on-secondary-container": "#fffbff",
+            "on-primary": "#ffffff",
+            "on-surface": "#1b1c1a",
+            "on-primary-container": "#bc6e9f",
+            "secondary-fixed": "#ffd9e4",
+            "surface-bright": "#fbf9f6",
+            "tertiary-fixed": "#ccedb0",
+            "surface-tint": "#8d4674",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#3e0021",
+            "on-error-container": "#93000a",
+            "on-tertiary-container": "#72905b",
+            "on-primary-fixed": "#3b002d",
+            "outline-variant": "#d5c1ca",
+            "outline": "#83737a",
+            "surface-dim": "#dbdad7",
+            "secondary-container": "#dd1586",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "surface-variant": "#e4e2df",
+            "primary-container": "#410332",
+            "primary": "#180011",
+            "surface-container-high": "#eae8e5",
+            "tertiary-fixed-dim": "#b0d096",
+            "inverse-surface": "#30312f",
+            "surface-container-highest": "#e4e2df",
+            "on-secondary-fixed-variant": "#8d0052",
+            "on-background": "#1b1c1a",
+            "primary-fixed-dim": "#ffaede",
+            "secondary": "#b3006a",
+            "on-tertiary-fixed": "#0b2000",
+            "on-primary-fixed-variant": "#712e5c",
+            "inverse-primary": "#ffaede",
+            "tertiary": "#020a00",
+            "on-surface-variant": "#51434a",
+            "inverse-on-surface": "#f2f0ed"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "space-xl": "2rem",
+            "margin": "1rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "headline-md": ["Roboto"],
+            "title-lg": ["Roboto"],
+            "title-md": ["Roboto"],
+            "headline-sm": ["Roboto"],
+            "body-sm": ["Roboto"],
+            "body-lg": ["Roboto"],
+            "body-md": ["Roboto"],
+            "label-lg": ["Roboto"],
+            "headline-lg-mobile": ["Roboto"],
+            "label-md": ["Roboto"],
+            "label-sm": ["Roboto"],
+            "headline-lg": ["Roboto"]
+          },
+          "fontSize": {
+            "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-lg": ["15px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background antialiased">
+<main class="max-w-md mx-auto min-h-screen flex flex-col justify-between px-4 py-8">
+<div class="flex-1 flex flex-col items-center justify-center w-full">
+<div class="w-16 h-16 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center mb-6">
+<span class="material-symbols-outlined text-[32px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface text-center">Shift Ended</h1>
+<p class="font-body-md text-body-md text-on-surface-variant text-center mt-2">You ended your shift manually • Terminal name</p>
+<section class="w-full bg-surface-container-lowest border border-outline-variant rounded-xl p-4 mt-8">
+<div class="grid grid-cols-3 divide-x divide-outline-variant">
+<div class="flex flex-col items-center justify-center px-2 py-2 text-center">
+<span class="font-headline-md text-headline-md text-on-surface">0</span>
+<span class="font-label-md text-label-md text-on-surface-variant mt-1">Total Passengers</span>
+</div>
+<div class="flex flex-col items-center justify-center px-2 py-2 text-center">
+<span class="font-headline-md text-headline-md text-on-surface">0</span>
+<span class="font-label-md text-label-md text-on-surface-variant mt-1">Trips Completed</span>
+</div>
+<div class="flex flex-col items-center justify-center px-2 py-2 text-center">
+<span class="font-headline-md text-headline-md text-on-surface">0h 0m</span>
+<span class="font-label-md text-label-md text-on-surface-variant mt-1">Shift Hours</span>
+</div>
+</div>
+</section>
+</div>
+<div class="w-full pt-6">
+<button class="w-full min-h-[52px] bg-primary-container text-on-primary rounded-xl font-label-lg text-label-lg flex items-center justify-center active:scale-95 transition-all duration-150 ease-out" type="button">
+        Done
+      </button>
+</div>
+</main>
+</body></html>

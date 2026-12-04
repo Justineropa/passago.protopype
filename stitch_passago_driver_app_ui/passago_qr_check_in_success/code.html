@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PassaGo - QR Check-In Success</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed": "#ccedb0",
+            "surface-variant": "#e4e2df",
+            "surface-dim": "#dbdad7",
+            "on-surface": "#1b1c1a",
+            "on-primary-fixed": "#3b002d",
+            "primary-fixed": "#ffd8ec",
+            "on-secondary-fixed-variant": "#8d0052",
+            "inverse-surface": "#30312f",
+            "secondary-fixed": "#ffd9e4",
+            "background": "#fbf9f6",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-high": "#eae8e5",
+            "primary-container": "#410332",
+            "on-primary-fixed-variant": "#712e5c",
+            "on-surface-variant": "#51434a",
+            "inverse-primary": "#ffaede",
+            "primary-fixed-dim": "#ffaede",
+            "on-tertiary-fixed-variant": "#334e21",
+            "tertiary-container": "#0d2500",
+            "inverse-on-surface": "#f2f0ed",
+            "error-container": "#ffdad6",
+            "tertiary-fixed-dim": "#b0d096",
+            "outline-variant": "#d5c1ca",
+            "surface": "#fbf9f6",
+            "on-error": "#ffffff",
+            "primary": "#180011",
+            "secondary-fixed-dim": "#ffb0cd",
+            "tertiary": "#020a00",
+            "error": "#ba1a1a",
+            "outline": "#83737a",
+            "on-secondary-fixed": "#3e0021",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "surface-tint": "#8d4674",
+            "surface-bright": "#fbf9f6",
+            "on-tertiary-fixed": "#0b2000",
+            "surface-container-highest": "#e4e2df",
+            "on-primary-container": "#bc6e9f",
+            "on-background": "#1b1c1a",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-container": "#72905b",
+            "secondary": "#b3006a",
+            "surface-container-low": "#f5f3f0",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#dd1586",
+            "on-secondary-container": "#fffbff",
+            "surface-container": "#efeeeb"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-xl": "2rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Roboto"],
+            "headline-md": ["Roboto"],
+            "body-md": ["Roboto"],
+            "headline-sm": ["Roboto"],
+            "title-lg": ["Roboto"],
+            "headline-lg": ["Roboto"],
+            "label-md": ["Roboto"],
+            "label-lg": ["Roboto"],
+            "headline-lg-mobile": ["Roboto"],
+            "body-lg": ["Roboto"],
+            "label-sm": ["Roboto"],
+            "title-md": ["Roboto"]
+          },
+          "fontSize": {
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "label-lg": ["15px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background dark:bg-primary text-on-background dark:text-inverse-on-surface min-h-screen flex flex-col justify-between antialiased selection:bg-secondary-container selection:text-on-secondary-container">
+<main class="flex-1 flex flex-col items-center justify-center px-margin py-space-xl w-full max-w-md mx-auto">
+<!-- Success Badge -->
+<div class="relative flex items-center justify-center mb-space-lg">
+<div class="w-24 h-24 rounded-full bg-primary-container flex items-center justify-center border-4 border-secondary-container">
+<span class="material-symbols-outlined text-on-primary text-[48px]" data-icon="check" style="font-variation-settings: 'wght' 600;">check</span>
+</div>
+</div>
+<!-- Heading & Subtitle -->
+<div class="text-center mb-space-xl">
+<h1 class="font-headline-md text-headline-md text-on-background dark:text-inverse-on-surface mb-space-sm">
+        Checked in to Terminal name
+      </h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant dark:text-surface-variant">
+        You are now in the priority queue.
+      </p>
+</div>
+<!-- Summary Card -->
+<section class="w-full bg-surface-container-lowest dark:bg-inverse-surface border border-outline-variant dark:border-outline rounded-xl p-space-md mb-space-xl">
+<div class="flex items-center justify-between py-space-sm border-b border-outline-variant dark:border-outline">
+<span class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant">Queue Position:</span>
+<span class="font-title-lg text-title-lg text-on-surface dark:text-inverse-on-surface">#--</span>
+</div>
+<div class="flex items-center justify-between pt-space-sm">
+<span class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant">Shift:</span>
+<span class="font-title-md text-title-md text-on-surface dark:text-inverse-on-surface">Current Shift</span>
+</div>
+</section>
+<!-- Primary Action Button -->
+<div class="w-full">
+<button class="w-full min-h-[52px] bg-primary-container text-on-primary font-label-lg text-label-lg rounded-xl flex items-center justify-center px-space-lg active:scale-[0.98] transition-all duration-150 ease-out" type="button">
+        Go to Dashboard
+      </button>
+</div>
+</main>
+</body></html>

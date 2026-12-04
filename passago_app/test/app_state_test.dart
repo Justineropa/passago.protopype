@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:passago_app/models.dart';
 import 'package:passago_app/services/passenger_button_service.dart';
 import 'package:passago_app/state/app_state.dart';
@@ -9,6 +11,7 @@ void main() {
   late DateTime now;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     button = SimulatedButtonService();
     now = DateTime(2026, 11, 28, 8, 0); // inside the AM shift
     state = AppState(button, clock: () => now);
@@ -17,6 +20,14 @@ void main() {
   tearDown(() => state.dispose());
 
   Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+  test('theme preference is applied immediately and persisted', () async {
+    await state.setThemeMode(ThemeMode.dark);
+
+    expect(state.themeMode, ThemeMode.dark);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('appearance_theme_mode'), 'dark');
+  });
 
   test('nothing can be registered before a shift starts', () {
     final result = state.registerPassenger(fromButton: false);

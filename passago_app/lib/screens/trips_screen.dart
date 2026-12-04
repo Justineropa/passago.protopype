@@ -31,9 +31,9 @@ class _TripsScreenState extends State<TripsScreen> {
       case _Period.today:
         return daysAgo == 0;
       case _Period.week:
-        return daysAgo < 7;
+        return daysAgo >= 0 && daysAgo < 7;
       case _Period.month:
-        return daysAgo < 31;
+        return daysAgo >= 0 && daysAgo < 31;
     }
   }
 
@@ -47,126 +47,156 @@ class _TripsScreenState extends State<TripsScreen> {
         .where((t) => _shift == null || t.shift == _shift)
         .toList();
     final passengers = trips.fold<int>(0, (sum, t) => sum + t.passengers);
+    final totalDuration = trips.fold<Duration>(
+      Duration.zero,
+      (total, trip) => total + Duration(minutes: trip.minutes),
+    );
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Text(
+          'Trip Records',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: context.pg.ink,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
             children: [
-              Text(
-                'Trip Records',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: PG.ink,
-                ),
+              PgChip(
+                label: 'Today',
+                selected: _period == _Period.today,
+                onTap: () => setState(() => _period = _Period.today),
               ),
-              SizedBox(height: 2),
-              Text(
-                'Daily operational run logs',
-                style: TextStyle(fontSize: 11, color: PG.body),
+              const SizedBox(width: 8),
+              PgChip(
+                label: 'This Week',
+                selected: _period == _Period.week,
+                onTap: () => setState(() => _period = _Period.week),
+              ),
+              const SizedBox(width: 8),
+              PgChip(
+                label: 'This Month',
+                selected: _period == _Period.month,
+                onTap: () => setState(() => _period = _Period.month),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              PgChip(
+                label: 'All shifts',
+                selected: _shift == null,
+                onTap: () => setState(() => _shift = null),
+              ),
+              const SizedBox(width: 8),
+              PgChip(
+                label: 'AM',
+                selected: _shift == Shift.am,
+                onTap: () => setState(() => _shift = Shift.am),
+              ),
+              const SizedBox(width: 8),
+              PgChip(
+                label: 'PM',
+                selected: _shift == Shift.pm,
+                onTap: () => setState(() => _shift = Shift.pm),
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        const _FilterLabel('Timeframe'),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            PgChip(
-              label: 'Today',
-              icon: Icons.today_outlined,
-              selected: _period == _Period.today,
-              onTap: () => setState(() => _period = _Period.today),
-            ),
-            PgChip(
-              label: 'This Week',
-              icon: Icons.calendar_view_week_outlined,
-              selected: _period == _Period.week,
-              onTap: () => setState(() => _period = _Period.week),
-            ),
-            PgChip(
-              label: 'This Month',
-              icon: Icons.calendar_month_outlined,
-              selected: _period == _Period.month,
-              onTap: () => setState(() => _period = _Period.month),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        const _FilterLabel('Shift Cycle'),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            PgChip(
-              label: 'All',
-              icon: Icons.all_inclusive,
-              selected: _shift == null,
-              onTap: () => setState(() => _shift = null),
-            ),
-            PgChip(
-              label: 'AM',
-              icon: Icons.wb_sunny_outlined,
-              selected: _shift == Shift.am,
-              onTap: () => setState(() => _shift = Shift.am),
-            ),
-            PgChip(
-              label: 'PM',
-              icon: Icons.nights_stay_outlined,
-              selected: _shift == Shift.pm,
-              onTap: () => setState(() => _shift = Shift.pm),
-            ),
-          ],
+        PgPanel(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Expanded(
+                child: _SummaryMetric(
+                  label: 'Passengers',
+                  value: '$passengers',
+                ),
+              ),
+              Expanded(
+                child: _SummaryMetric(
+                  label: 'Trips',
+                  value: '${trips.length}',
+                ),
+              ),
+              Expanded(
+                child: _SummaryMetric(
+                  label: 'Shift hours',
+                  value: durationLabel(totalDuration),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         Row(
           children: [
             Expanded(
-              child: _Stat(
-                value: '${trips.length}',
-                label: 'Completed',
-                detail: '${trips.length} completed trips',
-                icon: Icons.alt_route,
-                accent: true,
+              child: Text(
+                'Trips',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: context.pg.ink,
+                ),
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _Stat(
-                value: '$passengers',
-                label: 'Passengers',
-                detail: '$passengers total passengers',
-                icon: Icons.groups_outlined,
-              ),
+            Text(
+              '${trips.length}',
+              style: TextStyle(fontSize: 13, color: context.pg.body),
             ),
           ],
         ),
-        const SizedBox(height: 20),
-        const Text(
-          'Trips',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-            color: PG.ink,
-          ),
-        ),
         const SizedBox(height: 8),
         if (trips.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(
-              child: Text(
-                'No trips recorded for this selection.',
-                style: TextStyle(color: PG.muted),
-              ),
+          PgPanel(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: context.pg.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.receipt_long_outlined,
+                    color: context.pg.body,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'No records yet',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: context.pg.ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Completed trips from your shifts will appear here.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: context.pg.body,
+                  ),
+                ),
+              ],
             ),
           )
         else
@@ -176,94 +206,41 @@ class _TripsScreenState extends State<TripsScreen> {
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.value,
-    required this.label,
-    required this.detail,
-    required this.icon,
-    this.accent = false,
-  });
+class _SummaryMetric extends StatelessWidget {
+  const _SummaryMetric({required this.label, required this.value});
 
-  final String value;
   final String label;
-  final String detail;
-  final IconData icon;
-  final bool accent;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
-    return PgPanel(
-      padding: const EdgeInsets.all(14),
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: context.pg.surface,
+        borderRadius: BorderRadius.circular(PG.radiusSmall),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                label.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  color: PG.body,
-                  letterSpacing: 0.4,
-                ),
-              ),
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: accent ? PG.plum : PG.surfaceContainer,
-                  borderRadius: BorderRadius.circular(PG.radiusSmall),
-                ),
-                child: Icon(
-                  icon,
-                  size: 18,
-                  color: accent ? Colors.white : PG.magenta,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              color: PG.ink,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            detail,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: PG.body),
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: context.pg.ink,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: context.pg.body),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _FilterLabel extends StatelessWidget {
-  const _FilterLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: PG.body,
-        ),
       ),
     );
   }
@@ -284,9 +261,9 @@ class _TripTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: PG.canvas,
+        color: context.pg.canvas,
         borderRadius: BorderRadius.circular(PG.radius),
-        border: Border.all(color: PG.border),
+        border: Border.all(color: context.pg.border),
       ),
       child: Row(
         children: [
@@ -294,10 +271,10 @@ class _TripTile extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: PG.surface,
+              color: context.pg.surface,
               borderRadius: BorderRadius.circular(PG.radiusSmall),
             ),
-            child: const Icon(Icons.schedule, size: 20, color: PG.body),
+            child: Icon(Icons.schedule, size: 20, color: context.pg.body),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -309,10 +286,10 @@ class _TripTile extends StatelessWidget {
                   '${trip.passengers} $plural  •  ${trip.minutes} min',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: PG.body,
+                    color: context.pg.body,
                   ),
                 ),
                 const SizedBox(height: 5),
@@ -320,14 +297,16 @@ class _TripTile extends StatelessWidget {
                   children: [
                     PgTag(
                       fromTerminal ? 'Terminal' : 'On street',
-                      background:
-                          fromTerminal ? PG.surfaceContainer : PG.surface,
-                      color: fromTerminal ? PG.magenta : PG.body,
+                      background: fromTerminal
+                          ? context.pg.surfaceContainer
+                          : context.pg.surface,
+                      color:
+                          fromTerminal ? context.pg.magenta : context.pg.body,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       '${dayLabel(trip.startedAt, now)} • ${trip.shift.label}',
-                      style: const TextStyle(fontSize: 10, color: PG.muted),
+                      style: TextStyle(fontSize: 10, color: context.pg.muted),
                     ),
                   ],
                 ),
@@ -335,7 +314,7 @@ class _TripTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          const Icon(Icons.chevron_right, size: 20, color: PG.muted),
+          Icon(Icons.chevron_right, size: 20, color: context.pg.muted),
         ],
       ),
     );
