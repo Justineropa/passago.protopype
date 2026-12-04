@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "262845242504",
+    "project_id": "passago-725e4",
+    "storage_bucket": "passago-725e4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:262845242504:android:be1ee2975ba564ce27133d",
+        "android_client_info": {
+          "package_name": "com.passago.passago_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDKBHZ-IJmP7egrLlOGbRUPFy0JJWK6Mlg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
