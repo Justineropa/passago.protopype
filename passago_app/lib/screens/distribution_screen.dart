@@ -126,9 +126,9 @@ class DistributionScreen extends StatelessWidget {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Drivers are queued in arrival order. Among the first '
-                        '$queueWindow drivers, the one with the fewest '
-                        'passengers goes next.',
+                        'The line is ordered by passengers served this shift. The '
+                        'driver with the fewest passengers is first. Drivers '
+                        'with the same count keep their arrival order.',
                         style: TextStyle(
                           fontSize: 13,
                           height: 1.4,
@@ -226,7 +226,7 @@ class DistributionScreen extends StatelessWidget {
               rank: i + 1,
               entry: line[i],
               isNext: next != null && next.id == line[i].id,
-              eligible: i < queueWindow,
+              eligible: i == 0,
             ),
       ],
     );
@@ -336,7 +336,7 @@ class _DriverRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           PgTag(
-            eligible ? 'Top 3 eligible' : 'In queue',
+            eligible ? 'First in line' : 'In queue',
             background: isNext ? context.pg.tint : context.pg.surface,
             color: isNext ? context.pg.magenta : context.pg.muted,
           ),

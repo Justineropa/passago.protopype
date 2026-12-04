@@ -4,6 +4,9 @@ import '../models.dart';
 /// data for the school prototype. Change the names here and every screen
 /// updates. Replace this file with real data (for example Firebase) later.
 class MockData {
+  /// The text inside the terminal's printed QR code (see docs/terminal_qr.png).
+  static const terminalQrPayload = 'passago:terminal:poblacion-market';
+
   static const terminalName = 'Poblacion Market Terminal';
 
   // The signed-in driver.

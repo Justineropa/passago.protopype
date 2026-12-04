@@ -36,7 +36,6 @@ class QueueEntry {
     required this.name,
     required this.bodyNo,
     required this.passengers,
-    this.skips = 0,
     this.isMe = false,
   });
 
@@ -46,10 +45,6 @@ class QueueEntry {
 
   /// Passengers registered this shift.
   int passengers;
-
-  /// How many times a driver behind this one left first. A driver who was
-  /// skipped twice goes next (see queue_logic.dart).
-  int skips;
 
   final bool isMe;
 }
