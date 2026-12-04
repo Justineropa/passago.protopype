@@ -209,7 +209,7 @@ Future<void> _confirmLeaveQueue(BuildContext context, AppState state) async {
   final confirmed = await showConfirmDialog(
     context,
     title: 'Leave the queue?',
-    message: 'You will go to the end of the line if you join again.',
+    message: 'You can join the line again when you are back.',
     safeLabel: 'Stay in line',
     confirmLabel: 'Leave queue',
   );

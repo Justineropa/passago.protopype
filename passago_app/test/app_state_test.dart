@@ -71,7 +71,8 @@ void main() {
 
     expect(state.joinQueue(), isTrue);
     expect(state.phase, DriverPhase.inQueue);
-    expect(state.myPosition, before + 1);
+    // A driver with 0 passengers ranks ahead of drivers who already have some.
+    expect(state.myPosition, 1);
 
     state.registerPassenger(fromButton: false);
 
@@ -79,8 +80,6 @@ void main() {
     expect(state.tripOrigin, TripOrigin.terminal);
     expect(state.myPosition, isNull);
     expect(state.line.length, before);
-    // Everyone who was ahead of the driver was skipped once.
-    expect(state.line.every((e) => e.skips == 1), isTrue);
   });
 
   test('ending a trip records it and returns the driver to idle', () {
@@ -151,9 +150,9 @@ void main() {
     expect(state.phase, DriverPhase.onBreak);
     expect(state.myPosition, isNull);
 
-    // Joining again after the break goes to the end of the line.
+    // Joining again after the break: ranked by passengers served (still 0).
     expect(state.joinQueue(), isTrue);
-    expect(state.myPosition, state.line.length);
+    expect(state.myPosition, 1);
   });
 
   test('a passenger registered during a break starts a street trip', () {

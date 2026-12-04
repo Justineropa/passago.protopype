@@ -285,10 +285,11 @@ class AppState extends ChangeNotifier {
   // ------------------------------------------------------------------ queue
   List<QueueEntry> _line = [];
 
-  /// The terminal line in arrival order (includes the driver when in queue).
-  List<QueueEntry> get line => List.unmodifiable(_line);
+  /// The terminal line ranked by fewest passengers served (includes the
+  /// driver when in queue). Ties keep arrival order.
+  List<QueueEntry> get line => List.unmodifiable(rankLine(_line));
 
-  /// Who goes next under the hybrid rule (first 3 in line, fewest passengers).
+  /// Who goes next: the first driver in the ranked line.
   QueueEntry? get nextInLine => pickNext(_line);
 
   int? get myPosition => positionOf(_line, _myId);
@@ -641,9 +642,8 @@ class AppState extends ChangeNotifier {
     if (!shiftActive) return;
     final others = _line.where((e) => !e.isMe).toList();
     if (others.isEmpty) return;
-    final picked = pickNext(_line);
-    final QueueEntry chosen =
-        (picked == null || picked.isMe) ? others.first : picked;
+    final picked = pickNext(others);
+    final QueueEntry chosen = picked ?? others.first;
     dispatch(_line, chosen.id);
     _cycleCount++;
     _line.add(QueueEntry(
