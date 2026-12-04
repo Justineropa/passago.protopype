@@ -2,13 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../state/app_state.dart';
 import 'login_screen.dart';
+import 'shift_gate.dart';
 
 /// Screen 1 of 6: Welcome.
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   void _openLogin(BuildContext context) {
+    // A driver who is still signed in from last time skips the login.
+    if (AppScope.of(context).signedIn) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const ShiftGate()),
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
     );
@@ -108,7 +117,7 @@ class WelcomeScreen extends StatelessWidget {
                             foregroundColor: context.pg.plum,
                           ),
                           child: const Text(
-                            'I already have a Driver ID — Log in',
+                            'I already have an account — Log in',
                             textAlign: TextAlign.center,
                           ),
                         ),

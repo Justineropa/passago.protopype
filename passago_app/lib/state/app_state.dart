@@ -8,6 +8,7 @@ import '../data/mock_data.dart';
 import '../data/event_ledger.dart';
 import '../logic/queue_logic.dart';
 import '../models.dart';
+import '../services/auth_service.dart';
 import '../services/passenger_button_service.dart';
 
 /// What happened when a passenger registration was attempted.
@@ -43,7 +44,9 @@ class AppState extends ChangeNotifier {
     this._button, {
     DateTime Function()? clock,
     EventLedger? ledger,
+    AuthService? auth,
   })  : _ledger = ledger ?? MemoryEventLedger(),
+        _auth = auth,
         _now = clock ?? DateTime.now {
     _trips = MockData.history(_now());
     _eventSub = _button.events.listen(_onButtonEvent);
@@ -53,6 +56,7 @@ class AppState extends ChangeNotifier {
 
   final PassengerButtonService _button;
   final EventLedger _ledger;
+  final AuthService? _auth;
   final DateTime Function() _now;
   late final StreamSubscription<ButtonEvent> _eventSub;
   late final StreamSubscription<ButtonConnection> _connectionSub;
@@ -62,8 +66,91 @@ class AppState extends ChangeNotifier {
 
   // ---------------------------------------------------------------- session
   bool signedIn = false;
-  final String driverName = MockData.driverName;
-  final String driverBodyNo = MockData.driverBodyNo;
+  String driverName = MockData.driverName;
+  String driverBodyNo = MockData.driverBodyNo;
+  String? driverEmail;
+  String? driverUid;
+
+  /// Whether real accounts are available (false in tests and if Firebase
+  /// could not start).
+  bool get accountsAvailable => _auth != null;
+
+  void _applyAccount(DriverAccount account) {
+    driverUid = account.uid;
+    driverName = account.name;
+    driverBodyNo = account.bodyNo;
+    driverEmail = account.email;
+    signedIn = true;
+    notifyListeners();
+  }
+
+  /// Logs in. Returns null on success, or a message to show the driver.
+  Future<String?> logIn({
+    required String email,
+    required String password,
+  }) async {
+    final auth = _auth;
+    if (auth == null) return 'Accounts are not available right now.';
+    try {
+      _applyAccount(await auth.signIn(email: email, password: password));
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Creates an account and logs in. Returns null on success, or a message.
+  Future<String?> register({
+    required String name,
+    required String bodyNo,
+    required String email,
+    required String password,
+  }) async {
+    final auth = _auth;
+    if (auth == null) return 'Accounts are not available right now.';
+    try {
+      _applyAccount(await auth.signUp(
+        name: name,
+        bodyNo: bodyNo,
+        email: email,
+        password: password,
+      ));
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Sends a reset email. Returns null on success, or a message.
+  Future<String?> sendPasswordReset(String email) async {
+    final auth = _auth;
+    if (auth == null) return 'Accounts are not available right now.';
+    try {
+      await auth.sendPasswordReset(email);
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Picks up the driver who is still signed in from last time.
+  Future<void> restoreSession() async {
+    final auth = _auth;
+    if (auth == null) return;
+    try {
+      final account = await auth.restoreSession();
+      if (account != null && !_disposed) _applyAccount(account);
+    } on Object {
+      // Stay signed out; the driver can log in again.
+    }
+  }
+
+  void _endAccountSession() {
+    final auth = _auth;
+    if (auth != null) {
+      unawaited(auth.signOut().catchError((Object _) {}));
+    }
+  }
   ThemeMode themeMode = ThemeMode.system;
   String? themePreferenceError;
   bool _disposed = false;
@@ -128,6 +215,7 @@ class AppState extends ChangeNotifier {
   void signOut() {
     _clearShift();
     summary = null;
+    _endAccountSession();
     signedIn = false;
     tabIndex = 0;
     _button.disconnect();
@@ -666,6 +754,7 @@ class AppState extends ChangeNotifier {
     _clearShift();
     summary = null;
     _trips = MockData.history(_now());
+    _endAccountSession();
     signedIn = false;
     tabIndex = 0;
     _button.disconnect();

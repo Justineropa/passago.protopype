@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'register_screen.dart';
 import 'shift_gate.dart';
 
 /// Screen 2 of 6: Driver Login.
@@ -15,38 +15,82 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _idController = TextEditingController();
-  final _pinController = TextEditingController();
-  bool _showPin = false;
-  bool _remember = true;
-  bool _showForgotNotice = false;
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _showPassword = false;
+  bool _busy = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _idController.addListener(_refresh);
-    _pinController.addListener(_refresh);
+    _emailController.addListener(_refresh);
+    _passwordController.addListener(_refresh);
   }
 
   void _refresh() => setState(() {});
 
   @override
   void dispose() {
-    _idController.dispose();
-    _pinController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  // Prototype rule: any ID of 3 or more characters and any 6-digit PIN works.
-  // Real authentication replaces this later.
   bool get _canLogIn =>
-      _idController.text.trim().length >= 3 && _pinController.text.length == 6;
+      !_busy &&
+      _emailController.text.trim().contains('@') &&
+      _passwordController.text.length >= 6;
 
-  void _logIn() {
-    AppScope.of(context).signIn();
-    Navigator.of(context).pushReplacement(
+  Future<void> _logIn() async {
+    final state = AppScope.of(context);
+    final navigator = Navigator.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await state.logIn(
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+      return;
+    }
+    navigator.pushReplacement(
       MaterialPageRoute<void>(builder: (_) => const ShiftGate()),
     );
+  }
+
+  Future<void> _forgotPassword() async {
+    final email = _emailController.text.trim();
+    if (!email.contains('@')) {
+      setState(() => _error = 'Type your email above first, then tap '
+          '"Forgot password?".');
+      return;
+    }
+    final state = AppScope.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await state.sendPasswordReset(email);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+    if (error == null) {
+      showInfoSnack(
+        context,
+        'If $email has an account, a reset link is on its way. '
+        'Check your inbox and spam folder.',
+      );
+    }
   }
 
   @override
@@ -83,7 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
             icon: const Icon(Icons.help_outline),
             onPressed: () => showInfoSnack(
               context,
-              'Use the Driver ID and 6-digit PIN issued by your TODA office.',
+              'Log in with the email and password you registered with.',
             ),
           ),
         ],
@@ -117,7 +161,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Sign in with the Driver ID issued by your TODA office.',
+                    'Sign in with your PassaGo account.',
                     style: TextStyle(
                       fontSize: 14,
                       height: 1.45,
@@ -125,129 +169,97 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  _label('Driver ID'),
+                  _label('Email'),
                   const SizedBox(height: 6),
                   TextField(
-                    controller: _idController,
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    autocorrect: false,
+                    autofillHints: const [AutofillHints.email],
                     textInputAction: TextInputAction.next,
-                    decoration: _decoration(
-                      hint: 'TD-00000',
+                    decoration: authFieldDecoration(
+                      context,
+                      hint: 'name@example.com',
                       prefix:
-                          Icon(Icons.badge_outlined, color: context.pg.body),
+                          Icon(Icons.mail_outline, color: context.pg.body),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _label('6-digit PIN'),
+                  _label('Password'),
                   const SizedBox(height: 6),
                   TextField(
-                    controller: _pinController,
-                    obscureText: !_showPin,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(6),
-                    ],
-                    decoration: _decoration(
-                      hint: '••••••',
+                    controller: _passwordController,
+                    obscureText: !_showPassword,
+                    autofillHints: const [AutofillHints.password],
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) {
+                      if (_canLogIn) _logIn();
+                    },
+                    decoration: authFieldDecoration(
+                      context,
+                      hint: 'At least 6 characters',
                       prefix: Icon(Icons.lock_outline, color: context.pg.body),
                       suffix: IconButton(
-                        tooltip: _showPin ? 'Hide PIN' : 'Show PIN',
-                        onPressed: () => setState(() => _showPin = !_showPin),
+                        tooltip: _showPassword ? 'Hide password' : 'Show password',
+                        onPressed: () =>
+                            setState(() => _showPassword = !_showPassword),
                         icon: Icon(
-                          _showPin
+                          _showPassword
                               ? Icons.visibility_off_outlined
                               : Icons.visibility_outlined,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Checkbox(
-                        value: _remember,
-                        onChanged: (value) =>
-                            setState(() => _remember = value ?? false),
-                      ),
-                      Expanded(
-                        child: Text(
-                          'Remember this device',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: context.pg.ink,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => setState(
-                          () => _showForgotNotice = !_showForgotNotice,
-                        ),
-                        child: const Text('Forgot PIN?'),
-                      ),
-                    ],
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _busy ? null : _forgotPassword,
+                      child: const Text('Forgot password?'),
+                    ),
                   ),
-                  if (_showForgotNotice) ...[
-                    const SizedBox(height: 8),
+                  if (_error != null) ...[
                     PgPanel(
-                      color: context.pg.surface,
-                      padding: const EdgeInsets.all(14),
+                      color: context.pg.dangerFill,
+                      borderColor: context.pg.dangerFill,
+                      padding: const EdgeInsets.all(12),
                       child: Text(
-                        'Please visit your TODA office with your driver '
-                        'accreditation badge to reset your 6-digit PIN.',
+                        _error!,
                         style: TextStyle(
                           fontSize: 14,
                           height: 1.4,
-                          color: context.pg.body,
+                          color: context.pg.dangerText,
                         ),
                       ),
                     ),
+                    const SizedBox(height: 12),
                   ],
-                  const SizedBox(height: 16),
                   PgButton(
-                    label: 'Log in',
+                    label: _busy ? 'Please wait...' : 'Log in',
                     onPressed: _canLogIn ? _logIn : null,
                     height: 52,
                   ),
                   const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () => showInfoSnack(
-                      context,
-                      'Mobile OTP sign-in is not available in this prototype.',
-                    ),
-                    icon: const Icon(Icons.sms_outlined),
-                    label: const Text('Log in with mobile number (OTP)'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                      foregroundColor: context.pg.body,
-                      side: BorderSide(color: context.pg.border),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(PG.radius),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  PgPanel(
-                    color: context.pg.surface,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.info_outline, color: context.pg.body),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            "No Driver ID yet? Visit your TODA office with "
-                            "your driver's license and tricycle franchise "
-                            "to register.",
-                            style: TextStyle(
-                              fontSize: 14,
-                              height: 1.45,
-                              color: context.pg.body,
+                  PgButton(
+                    label: 'Create an account',
+                    outlined: true,
+                    height: 52,
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const RegisterScreen(),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
+                  if (!AppScope.of(context).accountsAvailable) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      'Accounts are not available right now (no connection '
+                      'to the account service).',
+                      style: TextStyle(fontSize: 13, color: context.pg.muted),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -265,29 +277,31 @@ class _LoginScreenState extends State<LoginScreen> {
           color: context.pg.ink,
         ),
       );
+}
 
-  InputDecoration _decoration({
-    required String hint,
-    Widget? prefix,
-    Widget? suffix,
-  }) {
-    OutlineInputBorder border(Color color, [double width = 1]) =>
-        OutlineInputBorder(
-          borderRadius: BorderRadius.circular(PG.radius),
-          borderSide: BorderSide(color: color, width: width),
-        );
+/// Text-field look shared by the login and register screens.
+InputDecoration authFieldDecoration(
+  BuildContext context, {
+  required String hint,
+  Widget? prefix,
+  Widget? suffix,
+}) {
+  OutlineInputBorder border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(PG.radius),
+        borderSide: BorderSide(color: color, width: width),
+      );
 
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: context.pg.muted),
-      filled: true,
-      fillColor: context.pg.canvas,
-      prefixIcon: prefix,
-      suffixIcon: suffix,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      constraints: const BoxConstraints(minHeight: 56),
-      enabledBorder: border(context.pg.border),
-      focusedBorder: border(context.pg.plum),
-    );
-  }
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(color: context.pg.muted),
+    filled: true,
+    fillColor: context.pg.canvas,
+    prefixIcon: prefix,
+    suffixIcon: suffix,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+    constraints: const BoxConstraints(minHeight: 56),
+    enabledBorder: border(context.pg.border),
+    focusedBorder: border(context.pg.plum),
+  );
 }
