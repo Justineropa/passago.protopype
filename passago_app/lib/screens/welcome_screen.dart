@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'login_screen.dart';
+import 'demo_account_selection_screen.dart';
 
 /// Screen 1 of 6: Welcome.
 class WelcomeScreen extends StatelessWidget {
@@ -10,7 +10,9 @@ class WelcomeScreen extends StatelessWidget {
 
   void _openLogin(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => const DemoAccountSelectionScreen(),
+      ),
     );
   }
 
@@ -96,7 +98,7 @@ class WelcomeScreen extends StatelessWidget {
                     Column(
                       children: [
                         PgButton(
-                          label: 'Get Started',
+                          label: 'Choose Demo Driver',
                           trailingIcon: Icons.arrow_forward,
                           height: 52,
                           onPressed: () => _openLogin(context),
@@ -108,7 +110,7 @@ class WelcomeScreen extends StatelessWidget {
                             foregroundColor: context.pg.plum,
                           ),
                           child: const Text(
-                            'I already have a Driver ID — Log in',
+                            'Select a demonstration account',
                             textAlign: TextAlign.center,
                           ),
                         ),

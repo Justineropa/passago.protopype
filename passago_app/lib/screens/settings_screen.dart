@@ -198,14 +198,27 @@ class SettingsScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Text(
-                                '${state.driverName} • Body No. '
-                                '${state.driverBodyNo}',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                  color: context.pg.ink,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${state.driverName} • Body No. '
+                                    '${state.driverBodyNo}',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w500,
+                                      color: context.pg.ink,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    state.driverId,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: context.pg.body,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -213,10 +226,22 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       Divider(height: 1, color: context.pg.border),
                       InkWell(
-                        onTap: () {
-                          state.signOut();
-                          Navigator.of(context)
-                              .popUntil((route) => route.isFirst);
+                        onTap: () async {
+                          try {
+                            await state.signOut();
+                          } catch (error) {
+                            if (context.mounted) {
+                              showInfoSnack(
+                                context,
+                                'Could not switch demo account: $error',
+                              );
+                            }
+                            return;
+                          }
+                          if (context.mounted) {
+                            Navigator.of(context)
+                                .popUntil((route) => route.isFirst);
+                          }
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -239,7 +264,7 @@ class SettingsScreen extends StatelessWidget {
                               ),
                               const SizedBox(width: 12),
                               Text(
-                                'Log out',
+                                'Switch demo account',
                                 style: TextStyle(
                                   fontSize: 15,
                                   color: context.pg.dangerText,
@@ -302,15 +327,6 @@ class SettingsScreen extends StatelessWidget {
                       const _SettingsSectionTitle('Demo tools'),
                       const SizedBox(height: 8),
                       PgButton(
-                        label: 'Simulate next driver leaving the line',
-                        outlined: true,
-                        height: 48,
-                        onPressed: state.shiftActive
-                            ? state.simulateDriverCycle
-                            : null,
-                      ),
-                      const SizedBox(height: 8),
-                      PgButton(
                         label: 'Simulate Bluetooth connection lost',
                         outlined: true,
                         height: 48,
@@ -324,6 +340,38 @@ class SettingsScreen extends StatelessWidget {
                         outlined: true,
                         height: 48,
                         onPressed: () => _confirmReset(context, state),
+                      ),
+                      const SizedBox(height: 16),
+                      const _SettingsSectionTitle(
+                        'Test Queue / Manage Demo Drivers',
+                      ),
+                      const SizedBox(height: 8),
+                      PgButton(
+                        label: 'Add Dummy Driver',
+                        outlined: true,
+                        height: 48,
+                        onPressed: () => _showAddDummy(context, state),
+                      ),
+                      const SizedBox(height: 8),
+                      PgButton(
+                        label: 'Manage Dummy Drivers',
+                        outlined: true,
+                        height: 48,
+                        onPressed: () => _showManageDummy(context, state),
+                      ),
+                      const SizedBox(height: 8),
+                      PgButton(
+                        label: 'Seed Demo Accounts',
+                        outlined: true,
+                        height: 48,
+                        onPressed: () => _seedDemoAccounts(context, state),
+                      ),
+                      const SizedBox(height: 8),
+                      PgButton(
+                        label: 'Reset demo queue',
+                        outlined: true,
+                        height: 48,
+                        onPressed: () => _confirmResetQueue(context, state),
                       ),
                     ],
                   ),
@@ -348,17 +396,213 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _showAddDummy(
+    BuildContext context,
+    AppState state,
+  ) async {
+    final nameController =
+        TextEditingController(text: 'Test Driver ${DateTime.now().minute}');
+    final bodyController = TextEditingController(
+        text: 'TEST-${DateTime.now().millisecondsSinceEpoch % 1000}');
+    final quotaController = TextEditingController(text: '10');
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add Dummy Driver'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(labelText: 'Driver name'),
+            ),
+            TextField(
+              controller: bodyController,
+              decoration: const InputDecoration(labelText: 'Body number'),
+            ),
+            TextField(
+              controller: quotaController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Daily quota'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+    if (result != true) return;
+    final name = nameController.text.trim();
+    final bodyNumber = bodyController.text.trim();
+    final quota = int.tryParse(quotaController.text.trim()) ?? 10;
+    if (name.isEmpty || bodyNumber.isEmpty || quota < 1) {
+      if (context.mounted) {
+        showInfoSnack(context, 'Enter a name, body number, and valid quota.');
+      }
+      return;
+    }
+    try {
+      await state.addDummyDriver(
+        name: name,
+        bodyNumber: bodyNumber,
+        dailyQuota: quota,
+      );
+      if (context.mounted) {
+        showInfoSnack(context, 'Dummy driver added.');
+      }
+    } catch (error) {
+      if (context.mounted) {
+        showInfoSnack(context, 'Could not add dummy driver: $error');
+      }
+    }
+  }
+
+  Future<void> _showManageDummy(
+    BuildContext context,
+    AppState state,
+  ) async {
+    try {
+      final drivers = await state.getDummyDrivers();
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Manage Dummy Drivers'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: drivers.isEmpty
+                ? const Text('No dummy drivers have been created.')
+                : ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final driver in drivers)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(driver.displayName),
+                          subtitle: Text(
+                            '${driver.id} • ${driver.bodyNumber} • '
+                            'Quota ${driver.dailyQuota}',
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Remove dummy driver',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              final confirmed = await showConfirmDialog(
+                                dialogContext,
+                                title: 'Remove ${driver.displayName}?',
+                                message:
+                                    'The driver will be removed only if it has '
+                                    'no active queue, trip, or pending passenger events.',
+                                safeLabel: 'Cancel',
+                                confirmLabel: 'Remove',
+                              );
+                              if (confirmed != true) return;
+                              try {
+                                await state.removeDummyDriver(driver.id);
+                                if (dialogContext.mounted) {
+                                  Navigator.of(dialogContext).pop();
+                                }
+                                if (context.mounted) {
+                                  showInfoSnack(
+                                      context, 'Dummy driver removed.');
+                                }
+                              } catch (error) {
+                                if (context.mounted) {
+                                  showInfoSnack(
+                                    context,
+                                    'Could not remove dummy driver: $error',
+                                  );
+                                }
+                              }
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) {
+        showInfoSnack(context, 'Could not load dummy drivers: $error');
+      }
+    }
+  }
+
+  Future<void> _seedDemoAccounts(
+    BuildContext context,
+    AppState state,
+  ) async {
+    try {
+      await state.seedDemoAccounts();
+      if (context.mounted) {
+        showInfoSnack(context, 'Missing demo accounts have been restored.');
+      }
+    } catch (error) {
+      if (context.mounted) {
+        showInfoSnack(context, 'Could not seed demo accounts: $error');
+      }
+    }
+  }
+
+  Future<void> _confirmResetQueue(
+    BuildContext context,
+    AppState state,
+  ) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Reset demo queue?',
+      message:
+          'This clears queue participation for this demonstration terminal. '
+          'Driver profiles, trips, and passenger records are preserved.',
+      safeLabel: 'Cancel',
+      confirmLabel: 'Reset queue',
+    );
+    if (confirmed != true) return;
+    try {
+      await state.resetSharedQueue();
+      if (context.mounted) {
+        showInfoSnack(context, 'Demo queue cleared.');
+      }
+    } catch (error) {
+      if (context.mounted) {
+        showInfoSnack(context, 'Could not reset demo queue: $error');
+      }
+    }
+  }
+
   Future<void> _confirmReset(BuildContext context, AppState state) async {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Reset demo data?',
-      message: 'This ends any shift, restores the sample drivers and trips, '
-          'and returns to the start.',
+      message: 'This clears all six drivers’ saved shifts and trips, empties '
+          'the shared queue, and returns to the account selector.',
       safeLabel: 'Cancel',
       confirmLabel: 'Reset demo data',
     );
     if (confirmed != true) return;
-    state.resetDemo();
+    try {
+      await state.resetDemo();
+    } catch (error) {
+      if (context.mounted) {
+        showInfoSnack(context, 'Could not reset demo data: $error');
+      }
+      return;
+    }
     if (context.mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }

@@ -2,21 +2,20 @@ import '../models.dart';
 
 /// The queue rules, kept free of any screen code so they are easy to test.
 ///
-/// The line itself is in ARRIVAL order and never reorders. Only the choice of
-/// who goes next uses the passenger counts (the "hybrid" rule):
+/// The line itself remains in arrival order. Dispatch priority only considers
+/// eligible drivers in the first [queueWindow] positions:
 ///
-///   * Look at the first [queueWindow] drivers in the line.
-///   * A driver who has already been skipped [maxSkips] times goes next.
-///   * Otherwise the driver with the FEWEST passengers goes next. On a tie,
-///     the one who arrived first.
-///
-/// This only shows who is next. The app cannot force who gets a passenger.
+/// 1. Preserve the maximum-skips fairness rule.
+/// 2. Prefer the lowest quota completion percentage.
+/// 3. Prefer fewer passengers served.
+/// 4. Prefer the earliest terminal arrival.
 const int queueWindow = 3;
 const int maxSkips = 2;
 
 QueueEntry? pickNext(List<QueueEntry> line) {
-  if (line.isEmpty) return null;
-  final window = line.take(queueWindow).toList();
+  final window =
+      line.where((entry) => entry.eligible).take(queueWindow).toList();
+  if (window.isEmpty) return null;
 
   for (final entry in window) {
     if (entry.skips >= maxSkips) return entry;
@@ -24,7 +23,21 @@ QueueEntry? pickNext(List<QueueEntry> line) {
 
   var best = window.first;
   for (final entry in window.skip(1)) {
-    if (entry.passengers < best.passengers) best = entry;
+    if (entry.quotaCompletion < best.quotaCompletion) {
+      best = entry;
+    } else if (entry.quotaCompletion == best.quotaCompletion &&
+        entry.passengers < best.passengers) {
+      best = entry;
+    } else if (entry.quotaCompletion == best.quotaCompletion &&
+        entry.passengers == best.passengers) {
+      final entryArrival = entry.arrivedAt;
+      final bestArrival = best.arrivedAt;
+      if (entryArrival != null &&
+          bestArrival != null &&
+          entryArrival.isBefore(bestArrival)) {
+        best = entry;
+      }
+    }
   }
   return best;
 }

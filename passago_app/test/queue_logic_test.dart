@@ -2,12 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:passago_app/logic/queue_logic.dart';
 import 'package:passago_app/models.dart';
 
-QueueEntry e(String id, int passengers, {int skips = 0}) => QueueEntry(
+QueueEntry e(
+  String id,
+  int passengers, {
+  int skips = 0,
+  double quotaCompletion = 0,
+  DateTime? arrivedAt,
+}) =>
+    QueueEntry(
       id: id,
       name: 'Driver $id',
       bodyNo: id,
       passengers: passengers,
       skips: skips,
+      quotaCompletion: quotaCompletion,
+      arrivedAt: arrivedAt,
     );
 
 void main() {
@@ -24,6 +33,29 @@ void main() {
   test('a tie goes to the driver who arrived first', () {
     final line = [e('a', 3), e('b', 3), e('c', 3)];
     expect(pickNext(line)!.id, 'a');
+  });
+
+  test('quota completion is compared before passenger count', () {
+    final line = [
+      e('a', 8, quotaCompletion: 0.80),
+      e('b', 2, quotaCompletion: 0.20),
+      e('c', 5, quotaCompletion: 0.50),
+    ];
+    expect(pickNext(line)!.id, 'b');
+  });
+
+  test('equal quota completion prefers fewer passengers then arrival', () {
+    final now = DateTime(2026, 12, 5);
+    final line = [
+      e('a', 4,
+          quotaCompletion: 0.40,
+          arrivedAt: now.add(const Duration(seconds: 2))),
+      e('b', 3, quotaCompletion: 0.40, arrivedAt: now),
+      e('c', 3,
+          quotaCompletion: 0.40,
+          arrivedAt: now.add(const Duration(seconds: 1))),
+    ];
+    expect(pickNext(line)!.id, 'b');
   });
 
   test('a driver skipped twice goes next, even with more passengers', () {

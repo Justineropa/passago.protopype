@@ -4,11 +4,13 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/mock_data.dart';
+import '../data/demo_data_store.dart';
 import '../data/event_ledger.dart';
 import '../logic/queue_logic.dart';
 import '../models.dart';
+import '../services/demo_auth_service.dart';
 import '../services/passenger_button_service.dart';
+import '../services/firebase_backend.dart';
 
 /// What happened when a passenger registration was attempted.
 enum RegisterResult {
@@ -43,30 +45,57 @@ class AppState extends ChangeNotifier {
     this._button, {
     DateTime Function()? clock,
     EventLedger? ledger,
+    DemoAuthService? authService,
+    DemoDataStore? dataStore,
+    FirebaseBackend? firebaseBackend,
   })  : _ledger = ledger ?? MemoryEventLedger(),
+        _authService = authService ?? DemoAuthService(),
+        _dataStore = dataStore ?? DemoDataStore(),
+        _firebaseBackend = firebaseBackend,
         _now = clock ?? DateTime.now {
-    _trips = MockData.history(_now());
+    _driverId = DemoAuthService.accounts.first.id;
+    driverName = DemoAuthService.accounts.first.displayName;
+    driverBodyNo = DemoAuthService.accounts.first.bodyNumber;
+    _line = [];
     _eventSub = _button.events.listen(_onButtonEvent);
     _connectionSub = _button.connection.listen(_onButtonConnectionChanged);
     unawaited(_restoreThemeMode());
+    _startFirebaseSubscriptions();
   }
 
   final PassengerButtonService _button;
   final EventLedger _ledger;
+  final DemoAuthService _authService;
+  final DemoDataStore _dataStore;
+  final FirebaseBackend? _firebaseBackend;
   final DateTime Function() _now;
   late final StreamSubscription<ButtonEvent> _eventSub;
   late final StreamSubscription<ButtonConnection> _connectionSub;
+  StreamSubscription<List<DemoAccount>>? _firebaseAccountSub;
+  StreamSubscription<List<QueueEntry>>? _firebaseQueueSub;
+  List<DemoAccount> _firebaseAccounts = [];
 
   /// An app tap this soon after a device press is ignored (same passenger).
   static const doubleCountWindow = Duration(seconds: 2);
 
   // ---------------------------------------------------------------- session
   bool signedIn = false;
-  final String driverName = MockData.driverName;
-  final String driverBodyNo = MockData.driverBodyNo;
+  bool authLoading = false;
+  String? authRestoreError;
+  String driverName = '';
+  String driverBodyNo = '';
+  String _driverId = '';
+  DemoAccount? _activeAccount;
+  String get driverId => _driverId;
+  DemoAccount? get activeAccount => _activeAccount;
+  List<DemoAccount> get demoAccounts =>
+      _firebaseAccounts.isEmpty ? DemoAuthService.accounts : _firebaseAccounts;
+  String? dataPersistenceError;
+  bool pendingEventBelongsToAnotherDriver = false;
   ThemeMode themeMode = ThemeMode.system;
   String? themePreferenceError;
   bool _disposed = false;
+  int _sessionOperation = 0;
 
   Future<void> _restoreThemeMode() async {
     try {
@@ -104,6 +133,51 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  void _startFirebaseSubscriptions() {
+    final backend = _firebaseBackend;
+    if (backend == null || !backend.isReady) return;
+    _firebaseAccountSub = backend.watchAccounts().listen(
+      (accounts) {
+        _firebaseAccounts = accounts;
+        if (!_disposed) notifyListeners();
+      },
+      onError: (Object error) {
+        dataPersistenceError =
+            'Could not synchronize demo driver accounts: $error';
+        if (!_disposed) notifyListeners();
+      },
+    );
+    _firebaseQueueSub = backend.watchQueue().listen(
+      (queue) {
+        _line = [
+          for (final entry in queue)
+            QueueEntry(
+              id: entry.id,
+              name: entry.name,
+              bodyNo: entry.bodyNo,
+              passengers: entry.passengers,
+              skips: entry.skips,
+              isMe: entry.id == _driverId,
+              quota: entry.quota,
+              quotaCompletion: entry.quotaCompletion,
+              arrivedAt: entry.arrivedAt,
+              eligible: entry.eligible,
+              activeShiftId: entry.activeShiftId,
+            ),
+        ];
+        if (phase == DriverPhase.inQueue &&
+            !_line.any((entry) => entry.id == _driverId)) {
+          phase = DriverPhase.idle;
+        }
+        if (!_disposed) notifyListeners();
+      },
+      onError: (Object error) {
+        dataPersistenceError = 'Could not synchronize the shared queue: $error';
+        if (!_disposed) notifyListeners();
+      },
+    );
+  }
+
   /// Which bottom tab is open (0 Dashboard, 1 Distribution, 2 Trips).
   int tabIndex = 0;
 
@@ -120,18 +194,352 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void signIn() {
-    signedIn = true;
+  Future<void> restoreDriverSession() async {
+    final operation = ++_sessionOperation;
+    _accountTransitioning = true;
+    authLoading = true;
+    authRestoreError = null;
     notifyListeners();
+    try {
+      await _authService.seedAccounts();
+      final account = await _authService.restoreSession();
+      final savedQueue = await _dataStore.loadSharedQueue();
+      if (operation != _sessionOperation) return;
+      _line = _deserializeQueue(savedQueue);
+      if (account == null) {
+        signedIn = false;
+        _activeAccount = null;
+        _driverId = '';
+        driverName = '';
+        driverBodyNo = '';
+        _unloadDriverData();
+        _setQueueOwnerFlags();
+      } else {
+        await _activateAccount(account);
+      }
+    } catch (error) {
+      if (operation == _sessionOperation) {
+        authRestoreError = 'Could not restore local demo data: $error';
+      }
+    } finally {
+      if (operation == _sessionOperation) {
+        authLoading = false;
+        _accountTransitioning = false;
+        if (!_disposed) notifyListeners();
+      }
+    }
   }
 
-  void signOut() {
-    _clearShift();
-    summary = null;
-    signedIn = false;
+  Future<void> retryRestoreDriverSession() => restoreDriverSession();
+
+  Future<void> signInAs(DemoAccount account) async {
+    if (signedIn && _driverId == account.id) return;
+    final operation = ++_sessionOperation;
+    _accountTransitioning = true;
+    authRestoreError = null;
+    try {
+      if (signedIn && _driverId != account.id) {
+        await _saveCurrentDemoData();
+        await _saveSharedQueue();
+        await _button.disconnect();
+        await _ledger.saveShiftState(active: false, shiftId: _activeShiftId);
+        _scheduleTimer?.cancel();
+        _scheduleTimer = null;
+        unawaited(_firebaseAccountSub?.cancel());
+        unawaited(_firebaseQueueSub?.cancel());
+      }
+      final selected = await _authService.signIn(account.id, account: account);
+      _line = _deserializeQueue(await _dataStore.loadSharedQueue());
+      await _activateAccount(selected);
+      pendingEventBelongsToAnotherDriver = false;
+      final pendingShiftId = pendingMismatchEvent?.shiftId;
+      if (pendingShiftId != null) {
+        final owner = await _dataStore.shiftOwner(pendingShiftId);
+        pendingEventBelongsToAnotherDriver =
+            owner != null && owner != _driverId;
+      }
+      notifyListeners();
+    } finally {
+      if (operation == _sessionOperation) {
+        authLoading = false;
+        _accountTransitioning = false;
+        if (!_disposed) notifyListeners();
+      }
+    }
+  }
+
+  Future<void> signOut() async {
+    final operation = ++_sessionOperation;
+    _accountTransitioning = true;
+    try {
+      if (signedIn) {
+        await _saveCurrentDemoData();
+        await _saveSharedQueue();
+        await _button.disconnect();
+        await _ledger.saveShiftState(active: false, shiftId: _activeShiftId);
+      }
+      _scheduleTimer?.cancel();
+      _scheduleTimer = null;
+      await _authService.signOut();
+      signedIn = false;
+      _activeAccount = null;
+      _driverId = '';
+      driverName = '';
+      driverBodyNo = '';
+      _unloadDriverData();
+      tabIndex = 0;
+      notifyListeners();
+    } finally {
+      if (operation == _sessionOperation) {
+        authLoading = false;
+        _accountTransitioning = false;
+        if (!_disposed) notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _activateAccount(DemoAccount account) async {
+    _activeAccount = account;
+    _driverId = account.id;
+    driverName = account.displayName;
+    driverBodyNo = account.bodyNumber;
+    final saved = await _dataStore.loadDriverState(account.id);
+    _restoreDriverData(saved);
+    _setQueueOwnerFlags();
+    signedIn = true;
     tabIndex = 0;
-    _button.disconnect();
-    notifyListeners();
+    await _ledger.saveShiftState(
+      active: shiftActive,
+      shiftId: _activeShiftId,
+    );
+    if (_button.currentConnection == ButtonConnection.connected) {
+      await _button.syncShift(
+        active: shiftActive,
+        shiftId: _activeShiftId ?? 0,
+      );
+      await _button.syncTrip(active: phase == DriverPhase.onTrip);
+      await _button.syncShiftProgress(
+          passengers: shiftPassengers, quota: quota);
+    }
+    if (shiftActive) _startScheduleTimer();
+  }
+
+  void _unloadDriverData() {
+    _shift = null;
+    _activeShiftId = null;
+    quota = 0;
+    shiftPassengers = 0;
+    shiftTripCount = 0;
+    _shiftStartedAt = null;
+    _startedInsideWindow = false;
+    phase = DriverPhase.idle;
+    _tripStartedAt = null;
+    tripPassengers = 0;
+    summary = null;
+    _trips = [];
+    _shiftHistory.clear();
+    _handledEventIds.clear();
+    _lastButtonAt = null;
+    _setQueueOwnerFlags();
+  }
+
+  void _startScheduleTimer() {
+    _scheduleTimer?.cancel();
+    _scheduleTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => checkScheduledEnd(),
+    );
+  }
+
+  Map<String, dynamic> _serializeDriverData() => {
+        'shift': _shift?.name,
+        'activeShiftId': _activeShiftId,
+        'quota': quota,
+        'shiftPassengers': shiftPassengers,
+        'shiftTripCount': shiftTripCount,
+        'shiftStartedAt': _shiftStartedAt?.toIso8601String(),
+        'startedInsideWindow': _startedInsideWindow,
+        'phase': phase.name,
+        'tripStartedAt': _tripStartedAt?.toIso8601String(),
+        'tripPassengers': tripPassengers,
+        'tripOrigin': _tripOrigin.name,
+        'summary': _summaryToJson(summary),
+        'trips': _trips.map(_tripToJson).toList(),
+        'shiftHistory': _shiftHistory.map(_summaryToJson).toList(),
+      };
+
+  void _restoreDriverData(Map<String, dynamic>? saved) {
+    _shift = _enumByName(Shift.values, saved?['shift'] as String?);
+    _activeShiftId = saved?['activeShiftId'] as int?;
+    quota = saved?['quota'] as int? ?? 0;
+    shiftPassengers = saved?['shiftPassengers'] as int? ?? 0;
+    shiftTripCount = saved?['shiftTripCount'] as int? ?? 0;
+    _shiftStartedAt = _dateFromJson(saved?['shiftStartedAt']);
+    _startedInsideWindow = saved?['startedInsideWindow'] as bool? ?? false;
+    phase = _enumByName(DriverPhase.values, saved?['phase'] as String?) ??
+        DriverPhase.idle;
+    _tripStartedAt = _dateFromJson(saved?['tripStartedAt']);
+    tripPassengers = saved?['tripPassengers'] as int? ?? 0;
+    _tripOrigin =
+        _enumByName(TripOrigin.values, saved?['tripOrigin'] as String?) ??
+            TripOrigin.street;
+    summary = _summaryFromJson(saved?['summary']);
+    _trips = _tripListFromJson(saved?['trips']);
+    _shiftHistory
+      ..clear()
+      ..addAll(_summaryListFromJson(saved?['shiftHistory']));
+    if (!shiftActive) {
+      _activeShiftId = null;
+      quota = 0;
+      phase = DriverPhase.idle;
+      _tripStartedAt = null;
+      tripPassengers = 0;
+    } else if (phase == DriverPhase.inQueue &&
+        !_line.any((entry) => entry.id == _myId)) {
+      phase = DriverPhase.idle;
+    }
+    if (!shiftActive) {
+      _scheduleTimer?.cancel();
+      _scheduleTimer = null;
+    }
+  }
+
+  void _persistCurrentDemoDataInBackground() {
+    if (_driverId.isEmpty) return;
+    unawaited(_dataStore
+        .saveDriverState(
+      _driverId,
+      _serializeDriverData(),
+    )
+        .then((_) {
+      dataPersistenceError = null;
+    }).catchError((Object error) {
+      dataPersistenceError = "Could not save this driver's local data: $error";
+      if (!_disposed) notifyListeners();
+    }));
+  }
+
+  void _persistCurrentDemoData() => _persistCurrentDemoDataInBackground();
+
+  Future<void> _saveCurrentDemoData() async {
+    if (_driverId.isEmpty) return;
+    try {
+      await _dataStore.saveDriverState(_driverId, _serializeDriverData());
+      dataPersistenceError = null;
+    } catch (error) {
+      dataPersistenceError = "Could not save this driver's local data: $error";
+      rethrow;
+    }
+  }
+
+  void _saveSharedQueueInBackground() {
+    unawaited(_saveSharedQueue().catchError((Object error) {
+      dataPersistenceError = 'Could not save the shared queue: $error';
+      if (!_disposed) notifyListeners();
+    }));
+  }
+
+  Future<void> _saveSharedQueue() async {
+    await _dataStore.saveSharedQueue(_line.map(_queueEntryToJson).toList());
+    dataPersistenceError = null;
+  }
+
+  Map<String, dynamic> _queueEntryToJson(QueueEntry entry) => {
+        'id': entry.id,
+        'name': entry.name,
+        'bodyNo': entry.bodyNo,
+        'passengers': entry.passengers,
+        'skips': entry.skips,
+      };
+
+  List<QueueEntry> _deserializeQueue(List<Map<String, dynamic>> values) => [
+        for (final value in values)
+          QueueEntry(
+            id: value['id'] as String,
+            name: value['name'] as String,
+            bodyNo: value['bodyNo'] as String,
+            passengers: value['passengers'] as int? ?? 0,
+            skips: value['skips'] as int? ?? 0,
+            isMe: value['id'] == _driverId,
+          ),
+      ];
+
+  void _setQueueOwnerFlags() {
+    _line = _deserializeQueue(_line.map(_queueEntryToJson).toList());
+  }
+
+  Map<String, dynamic> _tripToJson(TripRecord trip) => {
+        'startedAt': trip.startedAt.toIso8601String(),
+        'minutes': trip.minutes,
+        'passengers': trip.passengers,
+        'origin': trip.origin.name,
+        'shift': trip.shift.name,
+      };
+
+  TripRecord _tripFromJson(Map<String, dynamic> json) => TripRecord(
+        startedAt: DateTime.parse(json['startedAt'] as String),
+        minutes: json['minutes'] as int,
+        passengers: json['passengers'] as int,
+        origin: _enumByName(TripOrigin.values, json['origin'] as String?) ??
+            TripOrigin.street,
+        shift: _enumByName(Shift.values, json['shift'] as String?) ?? Shift.am,
+      );
+
+  List<TripRecord> _tripListFromJson(Object? value) {
+    if (value is! List) return [];
+    return [
+      for (final item in value)
+        if (item is Map) _tripFromJson(Map<String, dynamic>.from(item)),
+    ];
+  }
+
+  Map<String, dynamic>? _summaryToJson(ShiftSummary? value) {
+    if (value == null) return null;
+    return {
+      'driverName': value.driverName,
+      'bodyNo': value.bodyNo,
+      'shift': value.shift.name,
+      'quota': value.quota,
+      'passengers': value.passengers,
+      'trips': value.trips,
+      'durationSeconds': value.duration.inSeconds,
+      'reason': value.reason.name,
+    };
+  }
+
+  ShiftSummary? _summaryFromJson(Object? value) {
+    if (value is! Map) return null;
+    final json = Map<String, dynamic>.from(value);
+    return ShiftSummary(
+      driverName: json['driverName'] as String,
+      bodyNo: json['bodyNo'] as String,
+      shift: _enumByName(Shift.values, json['shift'] as String?) ?? Shift.am,
+      quota: json['quota'] as int,
+      passengers: json['passengers'] as int,
+      trips: json['trips'] as int,
+      duration: Duration(seconds: json['durationSeconds'] as int),
+      reason: _enumByName(ShiftEndReason.values, json['reason'] as String?) ??
+          ShiftEndReason.manual,
+    );
+  }
+
+  List<ShiftSummary> _summaryListFromJson(Object? value) {
+    if (value is! List) return [];
+    return [
+      for (final item in value)
+        if (item != null)
+          if (_summaryFromJson(item) case final ShiftSummary summary) summary,
+    ];
+  }
+
+  DateTime? _dateFromJson(Object? value) =>
+      value is String ? DateTime.tryParse(value) : null;
+
+  T? _enumByName<T extends Enum>(List<T> values, String? name) {
+    for (final value in values) {
+      if (value.name == name) return value;
+    }
+    return null;
   }
 
   // ------------------------------------------------------------------ shift
@@ -153,6 +561,8 @@ class AppState extends ChangeNotifier {
   bool get shiftActive => _shift != null;
   DateTime? get shiftStartedAt => _shiftStartedAt;
   bool get quotaReached => shiftActive && shiftPassengers >= quota;
+  final List<ShiftSummary> _shiftHistory = [];
+  List<ShiftSummary> get shiftHistory => List.unmodifiable(_shiftHistory);
 
   Duration get onDuty => _shiftStartedAt == null
       ? Duration.zero
@@ -166,6 +576,12 @@ class AppState extends ChangeNotifier {
     final b = random.nextInt(0x7fffffff);
     _activeShiftId = (a * 0x40000000) + b;
     final shiftId = _activeShiftId!;
+    unawaited(_dataStore.saveShiftOwner(shiftId, _driverId).catchError(
+      (Object error) {
+        dataPersistenceError = 'Could not save local shift ownership: $error';
+        if (!_disposed) notifyListeners();
+      },
+    ));
     pendingMismatchResolutionInProgress = false;
     _reassigningPendingPresses = false;
     unawaited(_ledger.saveShiftState(active: true, shiftId: shiftId));
@@ -182,22 +598,30 @@ class AppState extends ChangeNotifier {
     _startedInsideWindow =
         now.hour >= shift.startHour && now.hour < shift.endHour;
     phase = DriverPhase.idle;
-    _line = MockData.sampleLine();
     _handledEventIds.clear();
     _lastButtonAt = null;
     _tripStartedAt = null;
     tripPassengers = 0;
     summary = null;
     tabIndex = 0;
-    _scheduleTimer?.cancel();
-    _scheduleTimer = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) => checkScheduledEnd(),
-    );
+    _startScheduleTimer();
     unawaited(_button.syncShiftProgress(
       passengers: shiftPassengers,
       quota: this.quota,
     ));
+    _persistCurrentDemoData();
+    unawaited(_firebaseBackend
+        ?.startShift(
+      driverId: _myId,
+      shiftId: shiftId,
+      shift: shift.name,
+      quota: this.quota,
+    )
+        .catchError((Object error) {
+      dataPersistenceError =
+          'Shift started locally, but could not sync: $error';
+      if (!_disposed) notifyListeners();
+    }));
     notifyListeners();
   }
 
@@ -209,6 +633,17 @@ class AppState extends ChangeNotifier {
       passengers: shiftPassengers,
       quota: quota,
     ));
+    _persistCurrentDemoData();
+    unawaited(_firebaseBackend
+        ?.raiseQuota(
+      driverId: _myId,
+      shiftId: _activeShiftId ?? 0,
+      quota: quota,
+    )
+        .catchError((Object error) {
+      dataPersistenceError = 'Quota raised locally, but could not sync: $error';
+      if (!_disposed) notifyListeners();
+    }));
     notifyListeners();
     return true;
   }
@@ -240,6 +675,10 @@ class AppState extends ChangeNotifier {
     final shift = _shift;
     final started = _shiftStartedAt;
     if (shift == null || started == null) return;
+    final endedShiftId = _activeShiftId;
+    final endedPassengers = shiftPassengers;
+    final endedQuota = quota;
+    final endedTrips = shiftTripCount;
     summary = ShiftSummary(
       driverName: driverName,
       bodyNo: driverBodyNo,
@@ -250,13 +689,32 @@ class AppState extends ChangeNotifier {
       duration: _now().difference(started),
       reason: reason,
     );
+    _shiftHistory.insert(0, summary!);
     _clearShift();
+    if (endedShiftId != null) {
+      unawaited(_firebaseBackend
+          ?.endShift(
+        driverId: _myId,
+        shiftId: endedShiftId,
+        passengers: endedPassengers,
+        quota: endedQuota,
+        tripCount: endedTrips,
+        reason: reason.name,
+      )
+          .catchError((Object error) {
+        dataPersistenceError =
+            'Shift ended locally, but could not sync: $error';
+        if (!_disposed) notifyListeners();
+      }));
+    }
+    _persistCurrentDemoData();
     notifyListeners();
   }
 
   /// Done on the shift summary screen.
   void dismissSummary() {
     summary = null;
+    _persistCurrentDemoData();
     notifyListeners();
   }
 
@@ -277,9 +735,11 @@ class AppState extends ChangeNotifier {
     _shiftStartedAt = null;
     _startedInsideWindow = false;
     phase = DriverPhase.idle;
-    _line = [];
+    _line.removeWhere((entry) => entry.id == _myId);
+    _saveSharedQueueInBackground();
     _tripStartedAt = null;
     tripPassengers = 0;
+    _persistCurrentDemoData();
   }
 
   // ------------------------------------------------------------------ queue
@@ -293,7 +753,7 @@ class AppState extends ChangeNotifier {
 
   int? get myPosition => positionOf(_line, _myId);
 
-  static const _myId = 'me';
+  String get _myId => _driverId;
 
   /// Joins the end of the line. The terminal QR scan must succeed first
   /// (that check is done by the QR screen).
@@ -308,6 +768,22 @@ class AppState extends ChangeNotifier {
       isMe: true,
     ));
     phase = DriverPhase.inQueue;
+    _saveSharedQueueInBackground();
+    unawaited(_firebaseBackend
+        ?.joinQueue(
+      driverId: _myId,
+      name: driverName,
+      bodyNumber: driverBodyNo,
+      quota: quota,
+      passengers: shiftPassengers,
+      activeShiftId: _activeShiftId,
+    )
+        .catchError((Object error) {
+      dataPersistenceError =
+          'Could not synchronize joining the shared queue: $error';
+      if (!_disposed) notifyListeners();
+    }));
+    _persistCurrentDemoData();
     notifyListeners();
     return true;
   }
@@ -316,6 +792,13 @@ class AppState extends ChangeNotifier {
     if (phase != DriverPhase.inQueue) return;
     _line.removeWhere((e) => e.id == _myId);
     phase = DriverPhase.idle;
+    _saveSharedQueueInBackground();
+    unawaited(_firebaseBackend?.leaveQueue(_myId).catchError((Object error) {
+      dataPersistenceError =
+          'Could not synchronize leaving the shared queue: $error';
+      if (!_disposed) notifyListeners();
+    }));
+    _persistCurrentDemoData();
     notifyListeners();
   }
 
@@ -328,6 +811,14 @@ class AppState extends ChangeNotifier {
     } else if (phase == DriverPhase.onBreak) {
       phase = DriverPhase.idle;
     }
+    _saveSharedQueueInBackground();
+    unawaited(_firebaseBackend?.setBreak(_myId, onBreak).catchError(
+      (Object error) {
+        dataPersistenceError = 'Could not synchronize break status: $error';
+        if (!_disposed) notifyListeners();
+      },
+    ));
+    _persistCurrentDemoData();
     notifyListeners();
   }
 
@@ -344,6 +835,7 @@ class AppState extends ChangeNotifier {
   ButtonEvent? pendingMismatchEvent;
   bool pendingMismatchResolutionInProgress = false;
   bool _reassigningPendingPresses = false;
+  bool _accountTransitioning = false;
 
   /// Registers one passenger, from the physical button ([fromButton]) or the
   /// +1 button in the app. The first registration starts a trip.
@@ -375,7 +867,14 @@ class AppState extends ChangeNotifier {
       _tripOrigin = phase == DriverPhase.inQueue
           ? TripOrigin.terminal
           : TripOrigin.street;
-      if (phase == DriverPhase.inQueue) dispatch(_line, _myId);
+      if (phase == DriverPhase.inQueue) {
+        dispatch(_line, _myId);
+        unawaited(
+            _firebaseBackend?.leaveQueue(_myId).catchError((Object error) {
+          dataPersistenceError = 'Could not synchronize trip departure: $error';
+          if (!_disposed) notifyListeners();
+        }));
+      }
       phase = DriverPhase.onTrip;
       unawaited(_button.syncTrip(active: true));
       _tripStartedAt = now;
@@ -388,6 +887,23 @@ class AppState extends ChangeNotifier {
       passengers: shiftPassengers,
       quota: quota,
     ));
+    final stableEventId = eventId ??
+        'app_${_activeShiftId}_${_now().microsecondsSinceEpoch}_${shiftPassengers}';
+    unawaited(_firebaseBackend
+        ?.recordPassengerEvent(
+      eventId: stableEventId,
+      driverId: _myId,
+      shiftId: _activeShiftId ?? 0,
+      passengers: shiftPassengers,
+      quota: quota,
+    )
+        .catchError((Object error) {
+      dataPersistenceError =
+          'Passenger recorded locally, but could not sync: $error';
+      if (!_disposed) notifyListeners();
+    }));
+    _persistCurrentDemoData();
+    if (phase != DriverPhase.inQueue) _saveSharedQueueInBackground();
     notifyListeners();
     return RegisterResult.counted;
   }
@@ -411,6 +927,21 @@ class AppState extends ChangeNotifier {
         shift: shift,
       ),
     );
+    if (_activeShiftId != null) {
+      unawaited(_firebaseBackend
+          ?.recordTrip(
+        tripId: 'trip_${_activeShiftId}_${started.microsecondsSinceEpoch}',
+        driverId: _myId,
+        shiftId: _activeShiftId!,
+        passengers: tripPassengers,
+        origin: _tripOrigin.name,
+        shift: shift.name,
+      )
+          .catchError((Object error) {
+        dataPersistenceError = 'Trip saved locally, but could not sync: $error';
+        if (!_disposed) notifyListeners();
+      }));
+    }
     shiftTripCount++;
     tripPassengers = 0;
     _tripStartedAt = null;
@@ -422,6 +953,7 @@ class AppState extends ChangeNotifier {
     } else if (_scheduleElapsed()) {
       _endShift(ShiftEndReason.scheduledHours);
     } else {
+      _persistCurrentDemoData();
       notifyListeners();
     }
   }
@@ -480,6 +1012,7 @@ class AppState extends ChangeNotifier {
     if (pendingMismatchEvent?.id == event.id) {
       pendingShiftMismatch = false;
       pendingMismatchEvent = null;
+      pendingEventBelongsToAnotherDriver = false;
     }
     notifyListeners();
   }
@@ -491,6 +1024,17 @@ class AppState extends ChangeNotifier {
           'Start an active shift before reassigning saved presses');
     }
     if (pendingMismatchEvent == null) return;
+    final oldShiftId = pendingMismatchEvent!.shiftId;
+    if (oldShiftId != null) {
+      final owner = await _dataStore.shiftOwner(oldShiftId);
+      if (owner != null && owner != _driverId) {
+        pendingEventBelongsToAnotherDriver = true;
+        throw StateError(
+          'These saved presses belong to another demo driver and cannot be '
+          'reassigned. Discard them or switch back to that driver.',
+        );
+      }
+    }
     if (pendingMismatchEvent!.isTripEnd) {
       throw StateError(
           'A saved trip-end request cannot be moved to another shift');
@@ -526,6 +1070,7 @@ class AppState extends ChangeNotifier {
       await _button.discardAllPending();
       pendingShiftMismatch = false;
       pendingMismatchEvent = null;
+      pendingEventBelongsToAnotherDriver = false;
       pendingMismatchResolutionInProgress = false;
       _reassigningPendingPresses = false;
       notifyListeners();
@@ -537,6 +1082,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _onButtonEvent(ButtonEvent event) async {
+    if (_accountTransitioning) {
+      pendingMismatchEvent = event;
+      pendingShiftMismatch = true;
+      notifyListeners();
+      return;
+    }
     final activeShiftId = _activeShiftId;
     if (pendingMismatchResolutionInProgress &&
         (!shiftActive ||
@@ -550,10 +1101,44 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    final receivedDriverId = _driverId;
+    if (event.shiftId != null) {
+      final String? owner;
+      try {
+        owner = await _dataStore.shiftOwner(event.shiftId!);
+      } catch (error) {
+        dataPersistenceError = 'Could not verify saved press ownership: $error';
+        notifyListeners();
+        return;
+      }
+      if (owner != null && owner != receivedDriverId) {
+        pendingShiftMismatch = true;
+        pendingMismatchEvent = event;
+        pendingEventBelongsToAnotherDriver = true;
+        notifyListeners();
+        return;
+      }
+    }
+    if (event.shiftId == null &&
+        event.deviceId != null &&
+        event.sequence != null) {
+      pendingShiftMismatch = true;
+      pendingMismatchEvent = event;
+      pendingEventBelongsToAnotherDriver = false;
+      notifyListeners();
+      return;
+    }
+    if (receivedDriverId != _driverId || _accountTransitioning) {
+      pendingShiftMismatch = true;
+      pendingMismatchEvent = event;
+      notifyListeners();
+      return;
+    }
     if (event.shiftId != null && event.shiftId != activeShiftId) {
       if (pendingMismatchResolutionInProgress) return;
       pendingShiftMismatch = true;
       pendingMismatchEvent = event;
+      pendingEventBelongsToAnotherDriver = false;
       notifyListeners();
       return;
     }
@@ -569,7 +1154,10 @@ class AppState extends ChangeNotifier {
     bool exists;
     try {
       exists = await _ledger.hasEvent(key);
-    } catch (_) {
+    } catch (error) {
+      dataPersistenceError =
+          'Could not check the saved passenger event: $error';
+      notifyListeners();
       return;
     }
     if (exists) {
@@ -593,7 +1181,10 @@ class AppState extends ChangeNotifier {
           sequence: sequence,
           shiftId: event.shiftId ?? activeShiftId,
         );
-      } catch (_) {
+      } catch (error) {
+        dataPersistenceError =
+            'Could not save the passenger event receipt: $error';
+        notifyListeners();
         return;
       }
       if (!recorded) {
@@ -625,50 +1216,83 @@ class AppState extends ChangeNotifier {
     // Acknowledge only once the press is recorded (or was already recorded).
     if (result == RegisterResult.counted ||
         result == RegisterResult.duplicate) {
+      try {
+        await _saveCurrentDemoData();
+        await _saveSharedQueue();
+      } catch (error) {
+        dataPersistenceError = 'Could not save passenger event: $error';
+        notifyListeners();
+        return;
+      }
       pendingShiftMismatch = false;
       pendingMismatchEvent = null;
+      pendingEventBelongsToAnotherDriver = false;
       await _button.acknowledge(key);
       notifyListeners();
     }
   }
 
   // ------------------------------------------------------------ demo tools
-  int _cycleCount = 0;
-
-  /// Demo: another driver loads a passenger and leaves the front of the line,
-  /// and a driver comes back at the end with a few more passengers.
-  void simulateDriverCycle() {
-    if (!shiftActive) return;
-    final others = _line.where((e) => !e.isMe).toList();
-    if (others.isEmpty) return;
-    final picked = pickNext(_line);
-    final QueueEntry chosen =
-        (picked == null || picked.isMe) ? others.first : picked;
-    dispatch(_line, chosen.id);
-    _cycleCount++;
-    _line.add(QueueEntry(
-      id: chosen.id,
-      name: chosen.name,
-      bodyNo: chosen.bodyNo,
-      passengers: chosen.passengers + 1 + (_cycleCount % 3),
-    ));
-    notifyListeners();
-  }
-
   /// Demo: the Bluetooth link drops, then returns after a few seconds.
   void simulateConnectionLoss() {
     final service = _button;
     if (service is SimulatedButtonService) service.dropConnection();
   }
 
-  /// Demo: back to the start (signed out, sample data restored).
-  void resetDemo() {
-    _clearShift();
-    summary = null;
-    _trips = MockData.history(_now());
-    signedIn = false;
+  Future<DemoAccount> addDummyDriver({
+    required String name,
+    required String bodyNumber,
+    required int dailyQuota,
+  }) async {
+    final backend = _firebaseBackend;
+    if (backend == null || !backend.isReady) {
+      throw StateError(
+          'Firebase is not configured. No dummy account was added.');
+    }
+    return backend.addDummyDriver(
+      name: name,
+      bodyNumber: bodyNumber,
+      dailyQuota: dailyQuota,
+    );
+  }
+
+  Future<List<DemoAccount>> getDummyDrivers() async {
+    final backend = _firebaseBackend;
+    if (backend == null || !backend.isReady) return const [];
+    return backend.getDummyDrivers();
+  }
+
+  Future<void> removeDummyDriver(String driverId) async {
+    final backend = _firebaseBackend;
+    if (backend == null || !backend.isReady) {
+      throw StateError('Firebase is not configured.');
+    }
+    await backend.removeDummyDriver(driverId);
+  }
+
+  Future<void> seedDemoAccounts() async {
+    final backend = _firebaseBackend;
+    if (backend == null || !backend.isReady) {
+      throw StateError('Firebase is not configured.');
+    }
+    await backend.seedAccounts();
+  }
+
+  Future<void> resetSharedQueue() async {
+    final backend = _firebaseBackend;
+    if (backend == null || !backend.isReady) {
+      throw StateError('Firebase is not configured.');
+    }
+    await backend.resetQueue();
+  }
+
+  /// Clears every local demo driver's history and the shared queue.
+  Future<void> resetDemo() async {
+    await signOut();
+    await _dataStore.clearDriverAndQueueData();
+    await _firebaseBackend?.resetQueue();
+    _line.clear();
     tabIndex = 0;
-    _button.disconnect();
     notifyListeners();
   }
 

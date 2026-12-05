@@ -6,8 +6,11 @@ version: 0.2.0+2
 environment:
   sdk: ">=3.3.0 <4.0.0"
 
-# Runtime dependencies for BLE, permissions, and local event persistence.
+# Runtime dependencies for BLE, permissions, and local persistence.
 dependencies:
+  cloud_firestore: ^7.2.0
+  firebase_auth: ^7.1.0
+  firebase_core: ^5.2.0
   flutter:
     sdk: flutter
   flutter_blue_plus: ^2.3.15

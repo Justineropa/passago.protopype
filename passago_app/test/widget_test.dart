@@ -20,7 +20,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Fair passenger turns for every driver.'), findsOneWidget);
-    expect(find.text('Get Started'), findsOneWidget);
+    expect(find.text('Choose Demo Driver'), findsOneWidget);
   });
 
   testWidgets('main tabs render and switch on a phone-sized viewport',
@@ -30,8 +30,8 @@ void main() {
 
     final state = AppState(SimulatedButtonService());
     addTearDown(state.dispose);
+    await state.signInAs(state.demoAccounts.first);
     state.startShift(Shift.am, 30);
-    state.signIn();
 
     await tester.pumpWidget(
       AppScope(
@@ -63,7 +63,7 @@ void main() {
       (tester) async {
     final state = AppState(SimulatedButtonService());
     addTearDown(state.dispose);
-    state.signIn();
+    await state.signInAs(state.demoAccounts.first);
 
     await tester.pumpWidget(
       AppScope(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 
 import '../models.dart';
 import '../state/app_state.dart';
+import '../widgets/common.dart';
 import 'main_shell.dart';
 import 'schedule_screen.dart';
 import 'shift_summary_screen.dart';
@@ -43,7 +45,11 @@ class ShiftGate extends StatelessWidget {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (!state.shiftActive && state.summary == null) {
-          state.signOut();
+          unawaited(state.signOut().catchError((Object error) {
+            if (context.mounted) {
+              showInfoSnack(context, 'Could not complete sign-out: $error');
+            }
+          }));
           Navigator.of(context).popUntil((route) => route.isFirst);
         }
       },
