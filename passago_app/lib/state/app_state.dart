@@ -88,6 +88,9 @@ class AppState extends ChangeNotifier {
   DemoAccount? _activeAccount;
   String get driverId => _driverId;
   DemoAccount? get activeAccount => _activeAccount;
+  String? get firebaseInitializationError =>
+      _firebaseBackend?.initializationError;
+  bool get firebaseConfigured => _firebaseBackend?.isReady ?? false;
   List<DemoAccount> get demoAccounts =>
       _firebaseAccounts.isEmpty ? DemoAuthService.accounts : _firebaseAccounts;
   String? dataPersistenceError;
@@ -135,7 +138,14 @@ class AppState extends ChangeNotifier {
 
   void _startFirebaseSubscriptions() {
     final backend = _firebaseBackend;
-    if (backend == null || !backend.isReady) return;
+    if (backend == null) return;
+    if (!backend.isReady) {
+      dataPersistenceError = backend.initializationError;
+      if (!_disposed) notifyListeners();
+      return;
+    }
+    unawaited(_firebaseAccountSub?.cancel());
+    unawaited(_firebaseQueueSub?.cancel());
     _firebaseAccountSub = backend.watchAccounts().listen(
       (accounts) {
         _firebaseAccounts = accounts;
@@ -176,6 +186,21 @@ class AppState extends ChangeNotifier {
         if (!_disposed) notifyListeners();
       },
     );
+  }
+
+  Future<void> retryFirebaseConnection() async {
+    final backend = _firebaseBackend;
+    if (backend == null) {
+      throw StateError('Firebase is not configured in this app instance.');
+    }
+    await backend.initialize();
+    if (backend.isReady) {
+      dataPersistenceError = null;
+      _startFirebaseSubscriptions();
+    } else {
+      dataPersistenceError = backend.initializationError;
+    }
+    if (!_disposed) notifyListeners();
   }
 
   /// Which bottom tab is open (0 Dashboard, 1 Distribution, 2 Trips).
