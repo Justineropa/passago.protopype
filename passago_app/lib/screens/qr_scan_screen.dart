@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../data/mock_data.dart';
 import '../models.dart';
@@ -26,14 +27,53 @@ Future<void> openQrScan(BuildContext context, AppState state) async {
 }
 
 /// Proof of arrival: the driver scans the QR code posted at the terminal to
-/// join the queue.
+/// join the queue. The camera reads the code and checks it against
+/// [MockData.terminalQrPayload]. Any other QR code is rejected.
 ///
-/// PROTOTYPE: the camera and the real QR check are added in the next phase.
-/// For now "Simulate scan success" stands in for scanning the demo QR code.
-class QrScanScreen extends StatelessWidget {
+/// "Skip camera (demo)" is a fallback for a phone with no working camera.
+class QrScanScreen extends StatefulWidget {
   const QrScanScreen({super.key});
 
-  void _simulateScan(BuildContext context) {
+  @override
+  State<QrScanScreen> createState() => _QrScanScreenState();
+}
+
+class _QrScanScreenState extends State<QrScanScreen> {
+  final MobileScannerController _camera = MobileScannerController(
+    formats: const [BarcodeFormat.qrCode],
+    detectionSpeed: DetectionSpeed.noDuplicates,
+  );
+
+  /// Set once a code is accepted so a second detection cannot join twice.
+  bool _handled = false;
+
+  /// Shown under the camera when a scanned code is not the terminal code.
+  String? _wrongCodeMessage;
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
+  }
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_handled) return;
+    for (final barcode in capture.barcodes) {
+      final value = barcode.rawValue;
+      if (value == null) continue;
+      if (value.trim() == MockData.terminalQrPayload) {
+        _handled = true;
+        _join();
+      } else {
+        setState(() {
+          _wrongCodeMessage = 'That is not the PassaGo terminal QR code.';
+        });
+      }
+      return;
+    }
+  }
+
+  void _join() {
     final state = AppScope.of(context);
     if (state.joinQueue()) {
       Navigator.of(context).pushReplacement(
@@ -50,6 +90,26 @@ class QrScanScreen extends StatelessWidget {
         ),
       );
     }
+  }
+
+  Widget _cameraError(BuildContext context, MobileScannerException error) {
+    final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
+    return ColoredBox(
+      color: context.pg.scanBackdrop,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Center(
+          child: Text(
+            denied
+                ? 'Camera permission is off. Allow the camera for PassaGo in '
+                    'your phone settings, or use the demo button below.'
+                : 'The camera could not start. Use the demo button below.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14, height: 1.4, color: Colors.white),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -81,7 +141,7 @@ class QrScanScreen extends StatelessWidget {
                 StatusDot(color: context.pg.pink, size: 7),
                 SizedBox(width: 6),
                 Text(
-                  'Ready to scan',
+                  'Camera ready',
                   style: TextStyle(fontSize: 11, color: context.pg.body),
                 ),
               ],
@@ -121,40 +181,20 @@ class QrScanScreen extends StatelessWidget {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      Container(
-                        margin: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          color: context.pg.scanBackdrop,
+                      Padding(
+                        padding: const EdgeInsets.all(22),
+                        child: ClipRRect(
                           borderRadius: BorderRadius.circular(8),
+                          child: MobileScanner(
+                            controller: _camera,
+                            onDetect: _onDetect,
+                            errorBuilder: _cameraError,
+                          ),
                         ),
                       ),
                       CustomPaint(
                         size: Size(scanSize - 44, scanSize - 44),
                         painter: _ScanFramePainter(context.pg.magenta),
-                      ),
-                      Icon(
-                        Icons.filter_center_focus,
-                        size: 30,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onPrimary
-                            .withValues(alpha: 0.7),
-                      ),
-                      Positioned(
-                        left: 44,
-                        right: 44,
-                        child: Container(
-                          height: 2,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Colors.transparent,
-                                context.pg.pink,
-                                Colors.transparent,
-                              ],
-                            ),
-                          ),
-                        ),
                       ),
                     ],
                   ),
@@ -225,24 +265,28 @@ class QrScanScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            const PgButton(
-              label: 'Camera unavailable in demo',
-              icon: Icons.flashlight_on_outlined,
+            if (_wrongCodeMessage != null) ...[
+              PgPanel(
+                color: context.pg.dangerFill,
+                borderColor: context.pg.dangerFill,
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  _wrongCodeMessage!,
+                  style: TextStyle(fontSize: 14, color: context.pg.dangerText),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            PgButton(
+              label: 'Skip camera (demo)',
+              icon: Icons.check_circle_outline,
               outlined: true,
               height: 48,
-              onPressed: null,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Demo mode: camera scanning is simulated.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: context.pg.muted),
-            ),
-            const SizedBox(height: 12),
-            PgButton(
-              label: 'Simulate Scan Success',
-              icon: Icons.check_circle_outline,
-              onPressed: () => _simulateScan(context),
+              onPressed: () {
+                if (_handled) return;
+                _handled = true;
+                _join();
+              },
             ),
           ],
         ),

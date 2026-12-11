@@ -20,23 +20,41 @@ class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final mismatchEvent = state.pendingMismatchEvent;
-    final mismatchMessage = !state.shiftActive
-        ? 'A saved press is waiting, but there is no active shift. It remains '
-            'on the device until you choose how to handle the stored presses.'
-        : mismatchEvent?.isTripEnd == true
-            ? 'A trip-end request from shift '
-                '${mismatchEvent?.shiftId ?? 'unknown'} does not match active '
-                'shift ${state.activeShiftId}. It will not end this trip. '
-                'Discard the saved request to clear it.'
-            : 'The next saved press is from shift '
-                '${mismatchEvent?.shiftId ?? 'unknown'}, not active shift '
-                '${state.activeShiftId}. It was not counted in this shift. '
-                'Choose one action for every press currently queued on the device.';
+    final mismatchMessage = state.pendingEventBelongsToAnotherDriver
+        ? 'This saved press belongs to another demo driver’s shift. It was '
+            'not counted here and cannot be reassigned to this account. '
+            'Discard it or switch back to the original driver.'
+        : !state.shiftActive
+            ? 'A saved press is waiting, but there is no active shift. It remains '
+                'on the device until you choose how to handle the stored presses.'
+            : mismatchEvent?.shiftId == null
+                ? 'A saved press has no shift owner, so it was not counted. '
+                    'Choose whether to add the queued presses to this shift or '
+                    'discard them.'
+                : mismatchEvent?.isTripEnd == true
+                    ? 'A trip-end request from shift '
+                        '${mismatchEvent?.shiftId ?? 'unknown'} does not match active '
+                        'shift ${state.activeShiftId}. It will not end this trip. '
+                        'Discard the saved request to clear it.'
+                    : 'The next saved press is from shift '
+                        '${mismatchEvent?.shiftId ?? 'unknown'}, not active shift '
+                        '${state.activeShiftId}. It was not counted in this shift. '
+                        'Choose one action for every press currently queued on the device.';
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         _Header(state: state),
+        if (state.dataPersistenceError != null) ...[
+          const SizedBox(height: 8),
+          PgPanel(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              state.dataPersistenceError!,
+              style: TextStyle(color: context.pg.dangerText),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         _DeviceCard(state: state),
         if (state.pendingShiftMismatch) ...[
@@ -87,7 +105,8 @@ class DashboardScreen extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      if (mismatchEvent?.isTripEnd != true)
+                      if (mismatchEvent?.isTripEnd != true &&
+                          !state.pendingEventBelongsToAnotherDriver)
                         PgTextButton(
                           label: 'Add all saved presses to this shift',
                           onPressed: state.shiftActive &&

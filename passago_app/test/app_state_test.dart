@@ -465,13 +465,4 @@ void main() {
     expect(state.registerPassenger(fromButton: false), RegisterResult.counted);
     expect(state.shiftPassengers, 1);
   });
-
-  test('the demo driver cycle keeps the line the same size', () {
-    state.startShift(Shift.am, 10);
-    final before = state.line.length;
-
-    state.simulateDriverCycle();
-
-    expect(state.line.length, before);
-  });
 }

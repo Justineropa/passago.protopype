@@ -43,9 +43,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return hour >= shift.startHour && hour < shift.endHour;
   }
 
-  void _cancel() {
-    AppScope.of(context).signOut();
-    Navigator.of(context).popUntil((route) => route.isFirst);
+  Future<void> _cancel() async {
+    try {
+      await AppScope.of(context).signOut();
+    } catch (error) {
+      if (mounted) {
+        showInfoSnack(context, 'Could not complete sign-out: $error');
+      }
+    }
+    if (mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   }
 
   void _start() {
@@ -289,17 +297,13 @@ class _ShiftCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          '${shift.label} Shift',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w500,
-                            color: context.pg.ink,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      '${shift.label} Shift',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                        color: context.pg.ink,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(

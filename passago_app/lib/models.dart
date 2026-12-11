@@ -38,6 +38,11 @@ class QueueEntry {
     required this.passengers,
     this.skips = 0,
     this.isMe = false,
+    this.quota = 0,
+    this.quotaCompletion = 0,
+    this.arrivedAt,
+    this.eligible = true,
+    this.activeShiftId,
   });
 
   final String id;
@@ -52,6 +57,11 @@ class QueueEntry {
   int skips;
 
   final bool isMe;
+  final int quota;
+  final double quotaCompletion;
+  final DateTime? arrivedAt;
+  final bool eligible;
+  final int? activeShiftId;
 }
 
 /// A finished trip (one or more passengers carried).

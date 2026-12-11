@@ -127,8 +127,10 @@ class DistributionScreen extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         'Drivers are queued in arrival order. Among the first '
-                        '$queueWindow drivers, the one with the fewest '
-                        'passengers goes next.',
+                        '$queueWindow eligible drivers, PassaGo prioritizes the '
+                        'lowest quota completion percentage, then fewer '
+                        'passengers, then earliest arrival. Drivers with '
+                        '$maxSkips skips are prioritized by fairness.',
                         style: TextStyle(
                           fontSize: 13,
                           height: 1.4,
