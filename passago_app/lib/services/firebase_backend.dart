@@ -42,12 +42,32 @@ class FirebaseBackend {
   }
 
   Future<void> _ensureTerminal() async {
-    await _firestore!.collection('terminals').doc(terminalId).set({
-      'terminalId': terminalId,
-      'name': 'Demo Terminal',
-      'demo': true,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final ref = _firestore!.collection('terminals').doc(terminalId);
+    await _firestore!.runTransaction<void>((txn) async {
+      final snapshot = await txn.get(ref);
+      if (!snapshot.exists) {
+        txn.set(ref, {
+          'terminalId': terminalId,
+          'name': 'Demo Terminal',
+          'demo': true,
+          'queueOrder': <String>[],
+          'nextArrivalOrder': 1,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        final data = snapshot.data()!;
+        final updates = <String, Object>{};
+        if (data['queueOrder'] is! List) updates['queueOrder'] = <String>[];
+        if (data['nextArrivalOrder'] is! int) {
+          updates['nextArrivalOrder'] = 1;
+        }
+        if (data['dispatchCount'] is! int) updates['dispatchCount'] = 0;
+        if (updates.isNotEmpty) {
+          updates['updatedAt'] = FieldValue.serverTimestamp();
+          txn.update(ref, updates);
+        }
+      }
+    });
   }
 
   Future<void> seedAccounts() async {
@@ -102,6 +122,16 @@ class FirebaseBackend {
     });
   }
 
+  Stream<Map<String, dynamic>?> watchDriver(String driverId) {
+    final firestore = _firestore;
+    if (firestore == null) return const Stream.empty();
+    return firestore
+        .collection('drivers')
+        .doc(driverId)
+        .snapshots()
+        .map((snapshot) => snapshot.data());
+  }
+
   Stream<List<QueueEntry>> watchQueue() {
     final firestore = _firestore;
     if (firestore == null) return const Stream.empty();
@@ -124,10 +154,24 @@ class FirebaseBackend {
                 quotaCompletion:
                     (data['quotaCompletion'] as num?)?.toDouble() ?? 0,
                 arrivedAt: arrivedAt?.toDate(),
+                arrivalOrder: data['arrivalOrder'] as int? ?? 0,
                 eligible: data['eligible'] as bool? ?? true,
                 activeShiftId: data['activeShiftId'] as int?,
               );
             }).toList());
+  }
+
+  Stream<String?> watchCurrentDispatch() {
+    final firestore = _firestore;
+    if (firestore == null) return const Stream.empty();
+    return firestore
+        .collection('terminals')
+        .doc(terminalId)
+        .snapshots()
+        .map((snapshot) {
+      final dispatch = snapshot.data()?['currentDispatch'];
+      return dispatch is Map ? dispatch['driverId'] as String? : null;
+    });
   }
 
   Future<DemoAccount> addDummyDriver({
@@ -218,24 +262,32 @@ class FirebaseBackend {
     required int? activeShiftId,
   }) async {
     final firestore = _requireFirestore();
+    final terminalRef = firestore.collection('terminals').doc(terminalId);
+    final driverRef = firestore.collection('drivers').doc(driverId);
+    final queueRef = terminalRef.collection('queue').doc(driverId);
     await firestore.runTransaction<void>((txn) async {
-      final queueRef = firestore
-          .collection('terminals')
-          .doc(terminalId)
-          .collection('queue')
-          .doc(driverId);
+      final terminalSnapshot = await txn.get(terminalRef);
+      final driverSnapshot = await txn.get(driverRef);
       final snapshot = await txn.get(queueRef);
       if (snapshot.exists) return;
-      final existing = await firestore
-          .collection('terminals')
-          .doc(terminalId)
-          .collection('queue')
-          .orderBy('arrivalOrder', descending: true)
-          .limit(1)
-          .get();
-      final nextOrder = existing.docs.isEmpty
-          ? 1
-          : (existing.docs.first.data()['arrivalOrder'] as int? ?? 0) + 1;
+      final terminal = terminalSnapshot.data();
+      final driver = driverSnapshot.data();
+      if (terminal == null || driver == null) {
+        throw StateError('The terminal or driver profile is missing.');
+      }
+      final storedShiftId = driver['activeShiftId'] as int?;
+      final storedPassengers = driver['passengers'] as int? ?? 0;
+      final storedQuota = driver['dailyQuota'] as int? ?? quota;
+      if (driver['shiftStatus'] != 'active' ||
+          storedShiftId != activeShiftId ||
+          storedPassengers >= storedQuota) {
+        throw StateError(
+          'This driver is not eligible to join the terminal queue.',
+        );
+      }
+      final ids = _queueIds(terminal);
+      if (ids.contains(driverId)) return;
+      final nextOrder = terminal['nextArrivalOrder'] as int? ?? 1;
       txn.set(queueRef, {
         'driverId': driverId,
         'name': name,
@@ -250,38 +302,82 @@ class FirebaseBackend {
         'arrivedAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      txn.set(
-        firestore.collection('drivers').doc(driverId),
-        {'queueStatus': 'inQueue', 'updatedAt': FieldValue.serverTimestamp()},
-        SetOptions(merge: true),
-      );
+      txn.update(terminalRef, {
+        'queueOrder': [...ids, driverId],
+        'nextArrivalOrder': nextOrder + 1,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      txn.update(driverRef, {
+        'queueStatus': 'inQueue',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 
   Future<void> leaveQueue(String driverId) async {
     final firestore = _requireFirestore();
+    final terminalRef = firestore.collection('terminals').doc(terminalId);
+    final driverRef = firestore.collection('drivers').doc(driverId);
+    final queueRef = terminalRef.collection('queue').doc(driverId);
     await firestore.runTransaction<void>((txn) async {
-      txn.delete(firestore
-          .collection('terminals')
-          .doc(terminalId)
-          .collection('queue')
-          .doc(driverId));
-      txn.set(
-        firestore.collection('drivers').doc(driverId),
-        {'queueStatus': 'idle', 'updatedAt': FieldValue.serverTimestamp()},
-        SetOptions(merge: true),
-      );
+      final terminalSnapshot = await txn.get(terminalRef);
+      final driverSnapshot = await txn.get(driverRef);
+      final queueSnapshot = await txn.get(queueRef);
+      final terminal = terminalSnapshot.data();
+      if (terminal == null) return;
+      final ids = _queueIds(terminal)..remove(driverId);
+      final updates = <String, Object>{
+        'queueOrder': ids,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      final dispatch = terminal['currentDispatch'];
+      if (dispatch is Map && dispatch['driverId'] == driverId) {
+        updates['currentDispatch'] = FieldValue.delete();
+      }
+      txn.update(terminalRef, updates);
+      if (queueSnapshot.exists) txn.delete(queueRef);
+      if (driverSnapshot.exists) {
+        txn.update(driverRef, {
+          'queueStatus': 'idle',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
     });
   }
 
   Future<void> setBreak(String driverId, bool onBreak) async {
-    if (onBreak) {
-      await leaveQueue(driverId);
-    }
-    await _requireFirestore().collection('drivers').doc(driverId).set({
-      'queueStatus': onBreak ? 'break' : 'idle',
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final firestore = _requireFirestore();
+    final terminalRef = firestore.collection('terminals').doc(terminalId);
+    final driverRef = firestore.collection('drivers').doc(driverId);
+    final queueRef = terminalRef.collection('queue').doc(driverId);
+    await firestore.runTransaction<void>((txn) async {
+      final terminalSnapshot = await txn.get(terminalRef);
+      final driverSnapshot = await txn.get(driverRef);
+      final queueSnapshot = await txn.get(queueRef);
+      final terminal = terminalSnapshot.data();
+      if (terminal != null) {
+        final ids = _queueIds(terminal);
+        final updates = <String, Object>{
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        if (onBreak) {
+          ids.remove(driverId);
+          updates['queueOrder'] = ids;
+          final dispatch = terminal['currentDispatch'];
+          if (dispatch is Map && dispatch['driverId'] == driverId) {
+            updates['currentDispatch'] = FieldValue.delete();
+          }
+        }
+        txn.update(terminalRef, updates);
+      }
+      if (onBreak && queueSnapshot.exists) txn.delete(queueRef);
+      if (driverSnapshot.exists) {
+        txn.update(driverRef, {
+          'queueStatus': onBreak ? 'break' : 'idle',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
   }
 
   Future<void> recordPassengerEvent({
@@ -297,23 +393,83 @@ class FirebaseBackend {
       final eventSnapshot = await txn.get(eventRef);
       if (eventSnapshot.exists) return;
 
+      final driverRef = firestore.collection('drivers').doc(driverId);
+      final terminalRef = firestore.collection('terminals').doc(terminalId);
       final shiftRef = firestore.collection('shifts').doc('$shiftId');
+      final driverSnapshot = await txn.get(driverRef);
       final shiftSnapshot = await txn.get(shiftRef);
+      final terminalSnapshot = await txn.get(terminalRef);
+      final terminal = terminalSnapshot.data();
+      final queueIds = terminal == null ? <String>[] : _queueIds(terminal);
+      final queue = terminalRef.collection('queue');
+      final queueSnapshots = await Future.wait(
+        queueIds.map((id) => txn.get(queue.doc(id))).toList(),
+      );
+      final queueById = <String, DocumentSnapshot<Map<String, dynamic>>>{
+        for (var index = 0; index < queueIds.length; index++)
+          queueIds[index]: queueSnapshots[index],
+      };
+      final driver = driverSnapshot.data() ?? <String, dynamic>{};
       final shiftData = shiftSnapshot.data();
-      final total = passengers;
+      if (shiftData != null &&
+          shiftData['driverId'] != null &&
+          shiftData['driverId'] != driverId) {
+        throw StateError('Passenger event shift ownership does not match.');
+      }
+      if (driver['activeShiftId'] != null &&
+          driver['activeShiftId'] != shiftId) {
+        throw StateError('Passenger event belongs to a different active shift.');
+      }
+
+      final total = (shiftData?['passengers'] as int? ?? 0) + 1;
+      final currentQuota =
+          shiftData?['quota'] as int? ?? driver['dailyQuota'] as int? ?? quota;
+      final completion =
+          currentQuota <= 0 ? 0.0 : total / currentQuota;
+      final index = queueIds.indexOf(driverId);
+      final updatedQueueIds = List<String>.from(queueIds);
+      final currentDispatch = terminal?['currentDispatch'];
+      final clearsDispatch =
+          currentDispatch is Map && currentDispatch['driverId'] == driverId;
+
+      if (index >= 0) {
+        for (var i = 0; i < index; i++) {
+          final ahead = queueSnapshots[i].data();
+          if (ahead == null) continue;
+          final aheadEntry = _queueEntryFromData(queueIds[i], ahead);
+          if (aheadEntry.eligible &&
+              aheadEntry.isQuotaEligible &&
+              aheadEntry.skips < maxSkips) {
+            txn.update(queue.doc(queueIds[i]), {
+              'skips': aheadEntry.skips + 1,
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+          }
+        }
+        updatedQueueIds.removeAt(index);
+        txn.delete(queue.doc(driverId));
+      }
 
       txn.set(eventRef, {
         'eventId': eventId,
         'driverId': driverId,
         'shiftId': shiftId,
+        'localPassengerCount': passengers,
+        'dailyQuotaAtCapture': quota,
         'recordedAt': FieldValue.serverTimestamp(),
         'synced': true,
       });
       txn.set(
-        firestore.collection('drivers').doc(driverId),
+        driverRef,
         {
+          'activeShiftId': shiftId,
+          'shiftStatus': 'active',
+          'queueStatus': currentQuota > 0 && total >= currentQuota
+              ? 'quotaReached'
+              : 'onTrip',
+          'dailyQuota': currentQuota,
           'passengers': total,
-          'quotaCompletion': quota <= 0 ? 0.0 : total / quota,
+          'quotaCompletion': completion,
           'updatedAt': FieldValue.serverTimestamp(),
         },
         SetOptions(merge: true),
@@ -324,28 +480,24 @@ class FirebaseBackend {
           'id': shiftId,
           'driverId': driverId,
           'passengers': total,
-          'quota': quota,
-          'quotaCompletion': quota <= 0 ? 0.0 : total / quota,
+          'quota': currentQuota,
+          'quotaCompletion': completion,
           'updatedAt': FieldValue.serverTimestamp(),
           if (shiftData == null) 'startedAt': FieldValue.serverTimestamp(),
         },
         SetOptions(merge: true),
       );
-      final queueRef = firestore
-          .collection('terminals')
-          .doc(terminalId)
-          .collection('queue')
-          .doc(driverId);
-      txn.set(
-        queueRef,
-        {
-          'passengers': total,
-          'quota': quota,
-          'quotaCompletion': quota <= 0 ? 0.0 : total / quota,
+
+      if (terminal != null && (index >= 0 || clearsDispatch)) {
+        final terminalUpdates = <String, Object>{
+          'queueOrder': updatedQueueIds,
           'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+        };
+        if (clearsDispatch) {
+          terminalUpdates['currentDispatch'] = FieldValue.delete();
+        }
+        txn.update(terminalRef, terminalUpdates);
+      }
     });
   }
 
@@ -356,10 +508,31 @@ class FirebaseBackend {
     required int quota,
   }) async {
     final firestore = _requireFirestore();
-    final batch = firestore.batch();
-    batch.set(
-      firestore.collection('drivers').doc(driverId),
-      {
+    final terminalRef = firestore.collection('terminals').doc(terminalId);
+    final driverRef = firestore.collection('drivers').doc(driverId);
+    final queueRef = terminalRef.collection('queue').doc(driverId);
+    final shiftRef = firestore.collection('shifts').doc('$shiftId');
+    await firestore.runTransaction<void>((txn) async {
+      final terminalSnapshot = await txn.get(terminalRef);
+      final driverSnapshot = await txn.get(driverRef);
+      final queueSnapshot = await txn.get(queueRef);
+      final terminal = terminalSnapshot.data();
+      if (terminal == null) {
+        throw StateError('The demonstration terminal has not been initialized.');
+      }
+      final ids = _queueIds(terminal)..remove(driverId);
+      final terminalUpdates = <String, Object>{
+        'queueOrder': ids,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      final dispatch = terminal['currentDispatch'];
+      if (dispatch is Map && dispatch['driverId'] == driverId) {
+        terminalUpdates['currentDispatch'] = FieldValue.delete();
+      }
+      txn.update(terminalRef, terminalUpdates);
+      if (queueSnapshot.exists) txn.delete(queueRef);
+      if (driverSnapshot.exists) {
+        txn.update(driverRef, {
         'shiftStatus': 'active',
         'activeShiftId': shiftId,
         'shift': shift,
@@ -368,10 +541,21 @@ class FirebaseBackend {
         'quotaCompletion': 0.0,
         'queueStatus': 'idle',
         'updatedAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
-    batch.set(firestore.collection('shifts').doc('$shiftId'), {
+        });
+      } else {
+        txn.set(driverRef, {
+          'id': driverId,
+          'shiftStatus': 'active',
+          'activeShiftId': shiftId,
+          'shift': shift,
+          'dailyQuota': quota,
+          'passengers': 0,
+          'quotaCompletion': 0.0,
+          'queueStatus': 'idle',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      txn.set(shiftRef, {
       'id': shiftId,
       'driverId': driverId,
       'shift': shift,
@@ -382,7 +566,7 @@ class FirebaseBackend {
       'startedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    await batch.commit();
+    });
   }
 
   Future<void> raiseQuota({
@@ -438,22 +622,41 @@ class FirebaseBackend {
     required String reason,
   }) async {
     final firestore = _requireFirestore();
+    final terminalRef = firestore.collection('terminals').doc(terminalId);
+    final driverRef = firestore.collection('drivers').doc(driverId);
+    final queueRef = terminalRef.collection('queue').doc(driverId);
     await firestore.runTransaction<void>((txn) async {
-      txn.set(
-        firestore.collection('drivers').doc(driverId),
-        {
+      final terminalSnapshot = await txn.get(terminalRef);
+      final shiftRef = firestore.collection('shifts').doc('$shiftId');
+      final shiftSnapshot = await txn.get(shiftRef);
+      final driverSnapshot = await txn.get(driverRef);
+      final queueSnapshot = await txn.get(queueRef);
+      final terminal = terminalSnapshot.data();
+      final ids = terminal == null ? <String>[] : _queueIds(terminal);
+      ids.remove(driverId);
+      if (terminal != null) {
+        final updates = <String, Object>{
+          'queueOrder': ids,
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        final dispatch = terminal['currentDispatch'];
+        if (dispatch is Map && dispatch['driverId'] == driverId) {
+          updates['currentDispatch'] = FieldValue.delete();
+        }
+        txn.update(terminalRef, updates);
+      }
+      if (queueSnapshot.exists) txn.delete(queueRef);
+      if (driverSnapshot.exists) {
+        txn.update(driverRef, {
           'shiftStatus': 'ended',
           'activeShiftId': null,
           'passengers': passengers,
           'quotaCompletion': quota <= 0 ? 0.0 : passengers / quota,
           'queueStatus': 'idle',
           'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
-      txn.set(
-        firestore.collection('shifts').doc('$shiftId'),
-        {
+        });
+      }
+      final shiftUpdate = {
           'passengers': passengers,
           'quota': quota,
           'tripCount': tripCount,
@@ -461,62 +664,113 @@ class FirebaseBackend {
           'endReason': reason,
           'endedAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
-      txn.delete(
-        firestore
-            .collection('terminals')
-            .doc(terminalId)
-            .collection('queue')
-            .doc(driverId),
-      );
+      };
+      if (shiftSnapshot.exists) {
+        txn.update(shiftRef, shiftUpdate);
+      } else {
+        txn.set(shiftRef, {'id': shiftId, 'driverId': driverId, ...shiftUpdate});
+      }
     });
   }
 
   Future<String?> dispatchNext() async {
     final firestore = _requireFirestore();
-    final queue =
-        firestore.collection('terminals').doc(terminalId).collection('queue');
-    final snapshot = await queue
-        .orderBy('arrivalOrder')
-        .get(const GetOptions(source: Source.server));
-    final refs = snapshot.docs.map((doc) => doc.reference).toList();
+    final terminalRef = firestore.collection('terminals').doc(terminalId);
+    final queue = terminalRef.collection('queue');
     return firestore.runTransaction<String?>((txn) async {
-      final current =
-          await Future.wait(refs.map((ref) => txn.get(ref)).toList());
-      final entries = current.where((doc) => doc.exists).map((doc) {
-        final data = doc.data() ?? <String, dynamic>{};
-        final arrived = data['arrivedAt'] as Timestamp?;
-        return QueueEntry(
-          id: doc.id,
-          name: (data['name'] as String?) ?? doc.id,
-          bodyNo: (data['bodyNumber'] as String?) ?? 'N/A',
-          passengers: data['passengers'] as int? ?? 0,
-          skips: data['skips'] as int? ?? 0,
-          quota: data['quota'] as int? ?? 0,
-          quotaCompletion: (data['quotaCompletion'] as num?)?.toDouble() ?? 0,
-          arrivedAt: arrived?.toDate(),
-          eligible: data['eligible'] as bool? ?? true,
+      final terminalSnapshot = await txn.get(terminalRef);
+      final terminal = terminalSnapshot.data();
+      if (terminal == null) {
+        throw StateError('The demonstration terminal has not been initialized.');
+      }
+      final ids = _queueIds(terminal);
+      final queueRefs = ids.map(queue.doc).toList();
+      final driverRefs = ids
+          .map((id) => firestore.collection('drivers').doc(id))
+          .toList();
+      final queueSnapshots =
+          await Future.wait(queueRefs.map((ref) => txn.get(ref)).toList());
+      final driverSnapshots =
+          await Future.wait(driverRefs.map((ref) => txn.get(ref)).toList());
+      final entries = <QueueEntry>[];
+      for (var index = 0; index < ids.length; index++) {
+        final queueData = queueSnapshots[index].data();
+        final driverData = driverSnapshots[index].data();
+        if (queueData == null) continue;
+        final entry = _queueEntryFromData(ids[index], queueData);
+        final profileQuota = driverData?['dailyQuota'] as int? ?? entry.quota;
+        final profilePassengers =
+            driverData?['passengers'] as int? ?? entry.passengers;
+        final activeShiftId = driverData?['activeShiftId'] as int?;
+        final isEligible = entry.eligible &&
+            driverData?['shiftStatus'] == 'active' &&
+            activeShiftId == entry.activeShiftId &&
+            profileQuota > profilePassengers;
+        entries.add(
+          QueueEntry(
+            id: entry.id,
+            name: entry.name,
+            bodyNo: entry.bodyNo,
+            passengers: profilePassengers,
+            skips: entry.skips,
+            quota: profileQuota,
+            quotaCompletion: profileQuota <= 0
+                ? 0
+                : profilePassengers / profileQuota,
+            arrivedAt: entry.arrivedAt,
+            arrivalOrder: entry.arrivalOrder,
+            eligible: isEligible,
+            activeShiftId: entry.activeShiftId,
+          ),
         );
-      }).toList();
+      }
+      final currentDispatch = terminal['currentDispatch'];
+      if (currentDispatch is Map) {
+        final assignedId = currentDispatch['driverId'] as String?;
+        if (assignedId != null &&
+            entries.any((entry) => entry.id == assignedId && entry.eligible)) {
+          return assignedId;
+        }
+      }
+
       final next = pickNext(entries);
       if (next == null) return null;
-      final index = entries.indexWhere((entry) => entry.id == next.id);
-      for (var i = 0; i < index; i++) {
-        txn.update(queue.doc(entries[i].id), {
-          'skips': FieldValue.increment(1),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
-      txn.delete(queue.doc(next.id));
-      txn.set(
-        firestore.collection('drivers').doc(next.id),
-        {'queueStatus': 'idle', 'updatedAt': FieldValue.serverTimestamp()},
-        SetOptions(merge: true),
-      );
+      final dispatchCount = (terminal['dispatchCount'] as int? ?? 0) + 1;
+      txn.update(terminalRef, {
+        'currentDispatch': {
+          'driverId': next.id,
+          'arrivalOrder': next.arrivalOrder,
+          'dispatchCount': dispatchCount,
+          'assignedAt': FieldValue.serverTimestamp(),
+        },
+        'dispatchCount': dispatchCount,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
       return next.id;
     });
+  }
+
+  List<String> _queueIds(Map<String, dynamic> terminal) {
+    final value = terminal['queueOrder'];
+    if (value is! List) return [];
+    return value.whereType<String>().toList();
+  }
+
+  QueueEntry _queueEntryFromData(String id, Map<String, dynamic> data) {
+    final arrivedAt = data['arrivedAt'] as Timestamp?;
+    return QueueEntry(
+      id: id,
+      name: data['name'] as String? ?? id,
+      bodyNo: data['bodyNumber'] as String? ?? 'N/A',
+      passengers: data['passengers'] as int? ?? 0,
+      skips: data['skips'] as int? ?? 0,
+      quota: data['quota'] as int? ?? 0,
+      quotaCompletion: (data['quotaCompletion'] as num?)?.toDouble() ?? 0,
+      arrivedAt: arrivedAt?.toDate(),
+      arrivalOrder: data['arrivalOrder'] as int? ?? 0,
+      eligible: data['eligible'] as bool? ?? true,
+      activeShiftId: data['activeShiftId'] as int?,
+    );
   }
 
   Future<void> resetQueue() async {

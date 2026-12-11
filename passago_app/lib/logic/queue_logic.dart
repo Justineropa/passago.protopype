@@ -13,8 +13,10 @@ const int queueWindow = 3;
 const int maxSkips = 2;
 
 QueueEntry? pickNext(List<QueueEntry> line) {
-  final window =
-      line.where((entry) => entry.eligible).take(queueWindow).toList();
+  final window = line
+      .where((entry) => entry.eligible && entry.isQuotaEligible)
+      .take(queueWindow)
+      .toList();
   if (window.isEmpty) return null;
 
   for (final entry in window) {
@@ -23,19 +25,25 @@ QueueEntry? pickNext(List<QueueEntry> line) {
 
   var best = window.first;
   for (final entry in window.skip(1)) {
-    if (entry.quotaCompletion < best.quotaCompletion) {
+    if (entry.effectiveQuotaCompletion < best.effectiveQuotaCompletion) {
       best = entry;
-    } else if (entry.quotaCompletion == best.quotaCompletion &&
+    } else if (entry.effectiveQuotaCompletion ==
+            best.effectiveQuotaCompletion &&
         entry.passengers < best.passengers) {
       best = entry;
-    } else if (entry.quotaCompletion == best.quotaCompletion &&
+    } else if (entry.effectiveQuotaCompletion ==
+            best.effectiveQuotaCompletion &&
         entry.passengers == best.passengers) {
-      final entryArrival = entry.arrivedAt;
-      final bestArrival = best.arrivedAt;
-      if (entryArrival != null &&
-          bestArrival != null &&
-          entryArrival.isBefore(bestArrival)) {
-        best = entry;
+      if (entry.arrivalOrder > 0 && best.arrivalOrder > 0) {
+        if (entry.arrivalOrder < best.arrivalOrder) best = entry;
+      } else {
+        final entryArrival = entry.arrivedAt;
+        final bestArrival = best.arrivedAt;
+        if (entryArrival != null &&
+            bestArrival != null &&
+            entryArrival.isBefore(bestArrival)) {
+          best = entry;
+        }
       }
     }
   }
@@ -49,7 +57,11 @@ bool dispatch(List<QueueEntry> line, String id) {
   final index = line.indexWhere((e) => e.id == id);
   if (index == -1) return false;
   for (var i = 0; i < index; i++) {
-    line[i].skips++;
+    if (line[i].eligible &&
+        line[i].isQuotaEligible &&
+        line[i].skips < maxSkips) {
+      line[i].skips++;
+    }
   }
   line.removeAt(index);
   return true;

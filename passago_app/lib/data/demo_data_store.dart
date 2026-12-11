@@ -7,6 +7,7 @@ class DemoDataStore {
   static const _queueKey = 'passago_demo_shared_queue_v1';
   static const _shiftOwnersKey = 'passago_demo_shift_owners_v1';
   static const _driverPrefix = 'passago_demo_driver_state_v1_';
+  static const _passengerOutboxKey = 'passago_pending_passenger_sync_v1';
 
   Future<void> _writeTail = Future<void>.value();
   final Map<String, String> _shiftOwners = {};
@@ -56,6 +57,44 @@ class DemoDataStore {
     });
   }
 
+  Future<void> enqueuePassengerSync(Map<String, dynamic> event) {
+    return _enqueueWrite(() async {
+      final preferences = await SharedPreferences.getInstance();
+      final pending = await _loadPassengerOutbox(preferences);
+      final eventId = event['eventId'];
+      if (eventId is! String || eventId.isEmpty) {
+        throw ArgumentError.value(eventId, 'eventId', 'Must be non-empty.');
+      }
+      if (!pending.any((item) => item['eventId'] == eventId)) {
+        pending.add(Map<String, dynamic>.from(event));
+      }
+      final saved = await preferences.setString(
+        _passengerOutboxKey,
+        jsonEncode(pending),
+      );
+      if (!saved) throw StateError('Could not save pending passenger sync.');
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> loadPendingPassengerSyncs() async {
+    await _writeTail;
+    final preferences = await SharedPreferences.getInstance();
+    return _loadPassengerOutbox(preferences);
+  }
+
+  Future<void> removePendingPassengerSync(String eventId) {
+    return _enqueueWrite(() async {
+      final preferences = await SharedPreferences.getInstance();
+      final pending = await _loadPassengerOutbox(preferences)
+        ..removeWhere((item) => item['eventId'] == eventId);
+      final saved = await preferences.setString(
+        _passengerOutboxKey,
+        jsonEncode(pending),
+      );
+      if (!saved) throw StateError('Could not remove synced passenger event.');
+    });
+  }
+
   Future<void> saveShiftOwner(int shiftId, String driverId) {
     _shiftOwners['$shiftId'] = driverId;
     return _enqueueWrite(() async {
@@ -92,6 +131,23 @@ class DemoDataStore {
         'driver_06',
       ]) {
         await preferences.remove('$_driverPrefix$account');
+      }
+
+      Future<List<Map<String, dynamic>>> _loadPassengerOutbox(
+        SharedPreferences preferences,
+      ) async {
+        final value = preferences.getString(_passengerOutboxKey);
+        if (value == null) return [];
+        final decoded = jsonDecode(value);
+        if (decoded is! List) {
+          throw const FormatException(
+            'Pending passenger sync data has an invalid format.',
+          );
+        }
+        return [
+          for (final item in decoded)
+            if (item is Map) Map<String, dynamic>.from(item),
+        ];
       }
       await preferences.remove(_queueKey);
       await preferences.remove(_shiftOwnersKey);

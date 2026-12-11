@@ -73,7 +73,13 @@ class AppState extends ChangeNotifier {
   late final StreamSubscription<ButtonConnection> _connectionSub;
   StreamSubscription<List<DemoAccount>>? _firebaseAccountSub;
   StreamSubscription<List<QueueEntry>>? _firebaseQueueSub;
+  StreamSubscription<String?>? _firebaseDispatchSub;
+  StreamSubscription<Map<String, dynamic>?>? _firebaseDriverSub;
   List<DemoAccount> _firebaseAccounts = [];
+  String? _currentDispatchDriverId;
+  bool dispatchInProgress = false;
+  Timer? _passengerSyncTimer;
+  bool _syncingPassengerOutbox = false;
 
   /// An app tap this soon after a device press is ignored (same passenger).
   static const doubleCountWindow = Duration(seconds: 2);
@@ -146,6 +152,7 @@ class AppState extends ChangeNotifier {
     }
     unawaited(_firebaseAccountSub?.cancel());
     unawaited(_firebaseQueueSub?.cancel());
+    unawaited(_firebaseDispatchSub?.cancel());
     _firebaseAccountSub = backend.watchAccounts().listen(
       (accounts) {
         _firebaseAccounts = accounts;
@@ -175,6 +182,7 @@ class AppState extends ChangeNotifier {
               activeShiftId: entry.activeShiftId,
             ),
         ];
+        unawaited(_syncPendingPassengerEvents());
         if (phase == DriverPhase.inQueue &&
             !_line.any((entry) => entry.id == _driverId)) {
           phase = DriverPhase.idle;
@@ -183,6 +191,53 @@ class AppState extends ChangeNotifier {
       },
       onError: (Object error) {
         dataPersistenceError = 'Could not synchronize the shared queue: $error';
+        if (!_disposed) notifyListeners();
+      },
+    );
+    _firebaseDispatchSub = backend.watchCurrentDispatch().listen(
+      (driverId) {
+        _currentDispatchDriverId = driverId;
+        if (!_disposed) notifyListeners();
+      },
+      onError: (Object error) {
+        dataPersistenceError =
+            'Could not synchronize the current dispatch: $error';
+        if (!_disposed) notifyListeners();
+      },
+    );
+    _watchActiveDriver();
+    unawaited(_syncPendingPassengerEvents());
+    _passengerSyncTimer ??= Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => unawaited(_syncPendingPassengerEvents()),
+    );
+  }
+
+  void _watchActiveDriver() {
+    final backend = _firebaseBackend;
+    final driverId = _driverId;
+    if (backend == null || !backend.isReady || driverId.isEmpty) return;
+    unawaited(_firebaseDriverSub?.cancel());
+    _firebaseDriverSub = backend.watchDriver(driverId).listen(
+      (data) {
+        if (data == null || driverId != _driverId) return;
+        if (data['activeShiftId'] == _activeShiftId && shiftActive) {
+          final remotePassengers = data['passengers'] as int? ?? 0;
+          final remoteQuota = data['dailyQuota'] as int? ?? quota;
+          if (remotePassengers > shiftPassengers ||
+              remoteQuota > quota) {
+            shiftPassengers = remotePassengers > shiftPassengers
+                ? remotePassengers
+                : shiftPassengers;
+            quota = remoteQuota > quota ? remoteQuota : quota;
+            _persistCurrentDemoData();
+            if (!_disposed) notifyListeners();
+          }
+        }
+      },
+      onError: (Object error) {
+        dataPersistenceError =
+            'Could not synchronize this driver’s shift: $error';
         if (!_disposed) notifyListeners();
       },
     );
@@ -270,8 +325,6 @@ class AppState extends ChangeNotifier {
         await _ledger.saveShiftState(active: false, shiftId: _activeShiftId);
         _scheduleTimer?.cancel();
         _scheduleTimer = null;
-        unawaited(_firebaseAccountSub?.cancel());
-        unawaited(_firebaseQueueSub?.cancel());
       }
       final selected = await _authService.signIn(account.id, account: account);
       _line = _deserializeQueue(await _dataStore.loadSharedQueue());
@@ -330,6 +383,7 @@ class AppState extends ChangeNotifier {
     driverBodyNo = account.bodyNumber;
     final saved = await _dataStore.loadDriverState(account.id);
     _restoreDriverData(saved);
+    _watchActiveDriver();
     _setQueueOwnerFlags();
     signedIn = true;
     tabIndex = 0;
@@ -475,6 +529,11 @@ class AppState extends ChangeNotifier {
         'bodyNo': entry.bodyNo,
         'passengers': entry.passengers,
         'skips': entry.skips,
+        'quota': entry.quota,
+        'quotaCompletion': entry.quotaCompletion,
+        'arrivalOrder': entry.arrivalOrder,
+        'eligible': entry.eligible,
+        'activeShiftId': entry.activeShiftId,
       };
 
   List<QueueEntry> _deserializeQueue(List<Map<String, dynamic>> values) => [
@@ -486,6 +545,12 @@ class AppState extends ChangeNotifier {
             passengers: value['passengers'] as int? ?? 0,
             skips: value['skips'] as int? ?? 0,
             isMe: value['id'] == _driverId,
+            quota: value['quota'] as int? ?? 0,
+            quotaCompletion:
+                (value['quotaCompletion'] as num?)?.toDouble() ?? 0,
+            arrivalOrder: value['arrivalOrder'] as int? ?? 0,
+            eligible: value['eligible'] as bool? ?? true,
+            activeShiftId: value['activeShiftId'] as int?,
           ),
       ];
 
@@ -773,10 +838,46 @@ class AppState extends ChangeNotifier {
   /// The terminal line in arrival order (includes the driver when in queue).
   List<QueueEntry> get line => List.unmodifiable(_line);
 
-  /// Who goes next under the hybrid rule (first 3 in line, fewest passengers).
-  QueueEntry? get nextInLine => pickNext(_line);
+  String? get currentDispatchDriverId => _currentDispatchDriverId;
+
+  /// The server-reserved driver, or the same deterministic local preview.
+  QueueEntry? get nextInLine {
+    final assignedId = _currentDispatchDriverId;
+    if (assignedId != null) {
+      for (final entry in _line) {
+        if (entry.id == assignedId && entry.eligible && entry.isQuotaEligible) {
+          return entry;
+        }
+      }
+    }
+    return pickNext(_line);
+  }
 
   int? get myPosition => positionOf(_line, _myId);
+
+  Future<String?> requestNextDispatch() async {
+    if (dispatchInProgress) return _currentDispatchDriverId;
+    final backend = _firebaseBackend;
+    if (backend == null || !backend.isReady) {
+      throw StateError(
+        backend?.initializationError ?? 'Firebase is not connected.',
+      );
+    }
+    dispatchInProgress = true;
+    notifyListeners();
+    try {
+      final driverId = await backend.dispatchNext();
+      _currentDispatchDriverId = driverId;
+      dataPersistenceError = null;
+      return driverId;
+    } catch (error) {
+      dataPersistenceError = 'Could not assign the next driver: $error';
+      rethrow;
+    } finally {
+      dispatchInProgress = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
 
   String get _myId => _driverId;
 
@@ -1325,6 +1426,11 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _scheduleTimer?.cancel();
+    _passengerSyncTimer?.cancel();
+    unawaited(_firebaseAccountSub?.cancel());
+    unawaited(_firebaseQueueSub?.cancel());
+    unawaited(_firebaseDispatchSub?.cancel());
+    unawaited(_firebaseDriverSub?.cancel());
     _eventSub.cancel();
     _connectionSub.cancel();
     _button.dispose();

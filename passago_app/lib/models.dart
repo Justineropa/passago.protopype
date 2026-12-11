@@ -41,6 +41,7 @@ class QueueEntry {
     this.quota = 0,
     this.quotaCompletion = 0,
     this.arrivedAt,
+    this.arrivalOrder = 0,
     this.eligible = true,
     this.activeShiftId,
   });
@@ -60,8 +61,14 @@ class QueueEntry {
   final int quota;
   final double quotaCompletion;
   final DateTime? arrivedAt;
+  final int arrivalOrder;
   final bool eligible;
   final int? activeShiftId;
+
+  double get effectiveQuotaCompletion =>
+      quota > 0 ? passengers / quota : quotaCompletion;
+
+  bool get isQuotaEligible => quota <= 0 || passengers < quota;
 }
 
 /// A finished trip (one or more passengers carried).
