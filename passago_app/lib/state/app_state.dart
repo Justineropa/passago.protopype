@@ -133,6 +133,11 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Why Firebase cannot be used, including the startup error when there is one.
+  String _firebaseUnavailableMessage() =>
+      _firebaseBackend?.initializationError ??
+      'Firebase is not configured or is still starting.';
+
   void _startFirebaseSubscriptions() {
     final backend = _firebaseBackend;
     if (backend == null || !backend.isReady) return;
@@ -1276,8 +1281,7 @@ class AppState extends ChangeNotifier {
   }) async {
     final backend = _firebaseBackend;
     if (backend == null || !backend.isReady) {
-      throw StateError(
-          'Firebase is not configured. No dummy account was added.');
+      throw StateError(_firebaseUnavailableMessage());
     }
     final account = await backend.addDummyDriver(
       name: name,
@@ -1307,7 +1311,7 @@ class AppState extends ChangeNotifier {
   Future<void> removeDummyDriver(String driverId) async {
     final backend = _firebaseBackend;
     if (backend == null || !backend.isReady) {
-      throw StateError('Firebase is not configured.');
+      throw StateError(_firebaseUnavailableMessage());
     }
     await backend.removeDummyDriver(driverId);
   }
@@ -1315,7 +1319,7 @@ class AppState extends ChangeNotifier {
   Future<void> seedDemoAccounts() async {
     final backend = _firebaseBackend;
     if (backend == null || !backend.isReady) {
-      throw StateError('Firebase is not configured.');
+      throw StateError(_firebaseUnavailableMessage());
     }
     await backend.seedAccounts();
   }
@@ -1323,7 +1327,7 @@ class AppState extends ChangeNotifier {
   Future<void> resetSharedQueue() async {
     final backend = _firebaseBackend;
     if (backend == null || !backend.isReady) {
-      throw StateError('Firebase is not configured.');
+      throw StateError(_firebaseUnavailableMessage());
     }
     await backend.resetQueue();
   }
