@@ -21,6 +21,7 @@ class DistributionScreen extends StatelessWidget {
     final state = AppScope.of(context);
     final line = state.line;
     final next = state.nextInLine;
+    final window = dispatchWindow(line).map((e) => e.id).toSet();
     final position = state.myPosition;
     final shiftLabel = state.shift?.label;
     final (assignmentTitle, assignmentDetail) = switch (state.phase) {
@@ -127,10 +128,12 @@ class DistributionScreen extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         'Drivers are queued in arrival order. Among the first '
-                        '$queueWindow eligible drivers, PassaGo prioritizes the '
-                        'lowest quota completion percentage, then fewer '
-                        'passengers, then earliest arrival. Drivers with '
-                        '$maxSkips skips are prioritized by fairness.',
+                        '$queueWindow eligible drivers who have not reached '
+                        'their quota, PassaGo prioritizes the lowest quota '
+                        'completion percentage, then fewer passengers, then '
+                        'earliest arrival. A driver skipped $maxSkips times '
+                        'goes next. Taking a break means leaving the queue '
+                        'and rejoining at the end.',
                         style: TextStyle(
                           fontSize: 13,
                           height: 1.4,
@@ -228,7 +231,7 @@ class DistributionScreen extends StatelessWidget {
               rank: i + 1,
               entry: line[i],
               isNext: next != null && next.id == line[i].id,
-              eligible: i < queueWindow,
+              eligible: window.contains(line[i].id),
             ),
       ],
     );

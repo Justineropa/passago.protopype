@@ -136,6 +136,11 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Why Firebase cannot be used, including the startup error when there is one.
+  String _firebaseUnavailableMessage() =>
+      _firebaseBackend?.initializationError ??
+      'Firebase is not configured or is still starting.';
+
   void _startFirebaseSubscriptions() {
     final backend = _firebaseBackend;
     if (backend == null) return;
@@ -165,10 +170,13 @@ class AppState extends ChangeNotifier {
               id: entry.id,
               name: entry.name,
               bodyNo: entry.bodyNo,
-              passengers: entry.passengers,
+              passengers:
+                  entry.id == _driverId ? shiftPassengers : entry.passengers,
               skips: entry.skips,
               isMe: entry.id == _driverId,
-              quota: entry.quota,
+              // This phone's own numbers are the newest (the quota may have
+              // been raised after joining).
+              quota: entry.id == _driverId ? quota : entry.quota,
               quotaCompletion: entry.quotaCompletion,
               arrivedAt: entry.arrivedAt,
               eligible: entry.eligible,
@@ -827,6 +835,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Demo tool: dispatches whoever is "Next" right now, for every phone at the
+  /// terminal. Runs as one Firestore transaction and only if the decision this
+  /// phone shows is still current. Returns the dispatched driver's name, or
+  /// null if nobody could be dispatched (empty line, or another phone got
+  /// there first).
+  Future<String?> dispatchNextDemo() async {
+    final backend = _firebaseBackend;
+    final next = nextInLine;
+    if (backend == null || next == null) return null;
+    final id = await backend.dispatchNext(expectedDriverId: next.id);
+    if (id == null) return null;
+    return _line
+            .where((entry) => entry.id == id)
+            .map((entry) => entry.name)
+            .firstOrNull ??
+        id;
+  }
+
   /// Break on or off. Starting a break removes the driver from the queue.
   void setBreak(bool onBreak) {
     if (!shiftActive || phase == DriverPhase.onTrip) return;
@@ -893,9 +919,12 @@ class AppState extends ChangeNotifier {
           ? TripOrigin.terminal
           : TripOrigin.street;
       if (phase == DriverPhase.inQueue) {
+        // Drivers in the dispatch window who stood ahead are skipped once.
+        final skippedIds = skippedWhenLeaving(_line, _myId);
         dispatch(_line, _myId);
-        unawaited(
-            _firebaseBackend?.leaveQueue(_myId).catchError((Object error) {
+        unawaited(_firebaseBackend
+            ?.departForTrip(_myId, skippedIds)
+            .catchError((Object error) {
           dataPersistenceError = 'Could not synchronize trip departure: $error';
           if (!_disposed) notifyListeners();
         }));
@@ -1264,21 +1293,38 @@ class AppState extends ChangeNotifier {
     if (service is SimulatedButtonService) service.dropConnection();
   }
 
+  /// Demo tool: creates a dummy driver. With [passengers] it starts with that
+  /// many passengers served; with [joinTerminalQueue] it is also placed at
+  /// the end of the shared queue, so the queue rules can be tried without a
+  /// second phone.
   Future<DemoAccount> addDummyDriver({
     required String name,
     required String bodyNumber,
     required int dailyQuota,
+    int passengers = 0,
+    bool joinTerminalQueue = false,
   }) async {
     final backend = _firebaseBackend;
     if (backend == null || !backend.isReady) {
-      throw StateError(
-          'Firebase is not configured. No dummy account was added.');
+      throw StateError(_firebaseUnavailableMessage());
     }
-    return backend.addDummyDriver(
+    final account = await backend.addDummyDriver(
       name: name,
       bodyNumber: bodyNumber,
       dailyQuota: dailyQuota,
+      passengers: passengers,
     );
+    if (joinTerminalQueue) {
+      await backend.joinQueue(
+        driverId: account.id,
+        name: account.displayName,
+        bodyNumber: account.bodyNumber,
+        quota: dailyQuota,
+        passengers: passengers,
+        activeShiftId: null,
+      );
+    }
+    return account;
   }
 
   Future<List<DemoAccount>> getDummyDrivers() async {
@@ -1290,7 +1336,7 @@ class AppState extends ChangeNotifier {
   Future<void> removeDummyDriver(String driverId) async {
     final backend = _firebaseBackend;
     if (backend == null || !backend.isReady) {
-      throw StateError('Firebase is not configured.');
+      throw StateError(_firebaseUnavailableMessage());
     }
     await backend.removeDummyDriver(driverId);
   }
@@ -1298,7 +1344,7 @@ class AppState extends ChangeNotifier {
   Future<void> seedDemoAccounts() async {
     final backend = _firebaseBackend;
     if (backend == null || !backend.isReady) {
-      throw StateError('Firebase is not configured.');
+      throw StateError(_firebaseUnavailableMessage());
     }
     await backend.seedAccounts();
   }
@@ -1306,7 +1352,7 @@ class AppState extends ChangeNotifier {
   Future<void> resetSharedQueue() async {
     final backend = _firebaseBackend;
     if (backend == null || !backend.isReady) {
-      throw StateError('Firebase is not configured.');
+      throw StateError(_firebaseUnavailableMessage());
     }
     await backend.resetQueue();
   }
