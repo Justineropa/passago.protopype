@@ -209,6 +209,10 @@ class FirebaseBackend {
     await transaction;
   }
 
+  /// Joins the end of the shared line. The arrival number comes from one
+  /// counter on the terminal document, read and bumped inside the same
+  /// transaction, so two phones joining at once can never get the same number.
+  /// Needs a connection: the order of arrival is decided by the server.
   Future<void> joinQueue({
     required String driverId,
     required String name,
@@ -218,24 +222,22 @@ class FirebaseBackend {
     required int? activeShiftId,
   }) async {
     final firestore = _requireFirestore();
+    final terminalRef = firestore.collection('terminals').doc(terminalId);
+    final queueRef = terminalRef.collection('queue').doc(driverId);
     await firestore.runTransaction<void>((txn) async {
-      final queueRef = firestore
-          .collection('terminals')
-          .doc(terminalId)
-          .collection('queue')
-          .doc(driverId);
       final snapshot = await txn.get(queueRef);
-      if (snapshot.exists) return;
-      final existing = await firestore
-          .collection('terminals')
-          .doc(terminalId)
-          .collection('queue')
-          .orderBy('arrivalOrder', descending: true)
-          .limit(1)
-          .get();
-      final nextOrder = existing.docs.isEmpty
-          ? 1
-          : (existing.docs.first.data()['arrivalOrder'] as int? ?? 0) + 1;
+      // A real entry has an arrival number. A document without one is a
+      // leftover fragment (older builds could create it), so it is replaced.
+      if (snapshot.exists && snapshot.data()?['arrivalOrder'] != null) return;
+      final terminal = await txn.get(terminalRef);
+      final counter = terminal.data()?['nextArrivalOrder'] as int?;
+      // First use: start above any number an older build may have written.
+      final nextOrder = counter ?? DateTime.now().millisecondsSinceEpoch;
+      txn.set(
+        terminalRef,
+        {'nextArrivalOrder': nextOrder + 1},
+        SetOptions(merge: true),
+      );
       txn.set(queueRef, {
         'driverId': driverId,
         'name': name,
@@ -256,6 +258,41 @@ class FirebaseBackend {
         SetOptions(merge: true),
       );
     });
+  }
+
+  /// Leaves the line to start a trip: removes the driver's entry and adds one
+  /// skip to each driver in [skippedIds] (see `skippedWhenLeaving`).
+  ///
+  /// This is a batch, not a transaction, on purpose: Firestore keeps batches
+  /// while the phone is offline and applies them in order on reconnect, so a
+  /// departure is never lost. The increments add up and the delete is
+  /// repeatable, so applying it twice does no harm.
+  Future<void> departForTrip(
+    String driverId,
+    List<String> skippedIds,
+  ) async {
+    final firestore = _requireFirestore();
+    final queue =
+        firestore.collection('terminals').doc(terminalId).collection('queue');
+    final batch = firestore.batch();
+    for (final id in skippedIds) {
+      // set(merge) so a driver who left meanwhile is not an error.
+      batch.set(
+        queue.doc(id),
+        {
+          'skips': FieldValue.increment(1),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    }
+    batch.delete(queue.doc(driverId));
+    batch.set(
+      firestore.collection('drivers').doc(driverId),
+      {'queueStatus': 'idle', 'updatedAt': FieldValue.serverTimestamp()},
+      SetOptions(merge: true),
+    );
+    await batch.commit();
   }
 
   Future<void> leaveQueue(String driverId) async {
@@ -284,6 +321,12 @@ class FirebaseBackend {
     }, SetOptions(merge: true));
   }
 
+  /// Records one passenger. Safe offline and safe to repeat: the event id is
+  /// the document id, and the totals written are absolute numbers (not
+  /// "+1"), so a retry or a replay after reconnecting cannot double count.
+  /// A batch is used (not a transaction) so Firestore queues it offline.
+  /// It deliberately does not touch the queue entry: dispatch reads the
+  /// driver document for the live totals.
   Future<void> recordPassengerEvent({
     required String eventId,
     required String driverId,
@@ -292,61 +335,38 @@ class FirebaseBackend {
     required int quota,
   }) async {
     final firestore = _requireFirestore();
-    await firestore.runTransaction<void>((txn) async {
-      final eventRef = firestore.collection('passenger_events').doc(eventId);
-      final eventSnapshot = await txn.get(eventRef);
-      if (eventSnapshot.exists) return;
-
-      final shiftRef = firestore.collection('shifts').doc('$shiftId');
-      final shiftSnapshot = await txn.get(shiftRef);
-      final shiftData = shiftSnapshot.data();
-      final total = passengers;
-
-      txn.set(eventRef, {
-        'eventId': eventId,
-        'driverId': driverId,
-        'shiftId': shiftId,
-        'recordedAt': FieldValue.serverTimestamp(),
-        'synced': true,
-      });
-      txn.set(
-        firestore.collection('drivers').doc(driverId),
-        {
-          'passengers': total,
-          'quotaCompletion': quota <= 0 ? 0.0 : total / quota,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
-      txn.set(
-        shiftRef,
-        {
-          'id': shiftId,
-          'driverId': driverId,
-          'passengers': total,
-          'quota': quota,
-          'quotaCompletion': quota <= 0 ? 0.0 : total / quota,
-          'updatedAt': FieldValue.serverTimestamp(),
-          if (shiftData == null) 'startedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
-      final queueRef = firestore
-          .collection('terminals')
-          .doc(terminalId)
-          .collection('queue')
-          .doc(driverId);
-      txn.set(
-        queueRef,
-        {
-          'passengers': total,
-          'quota': quota,
-          'quotaCompletion': quota <= 0 ? 0.0 : total / quota,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+    final completion = quota <= 0 ? 0.0 : passengers / quota;
+    final batch = firestore.batch();
+    batch.set(firestore.collection('passenger_events').doc(eventId), {
+      'eventId': eventId,
+      'driverId': driverId,
+      'shiftId': shiftId,
+      'passengers': passengers,
+      'recordedAt': FieldValue.serverTimestamp(),
+      'synced': true,
     });
+    batch.set(
+      firestore.collection('drivers').doc(driverId),
+      {
+        'passengers': passengers,
+        'quotaCompletion': completion,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+    batch.set(
+      firestore.collection('shifts').doc('$shiftId'),
+      {
+        'id': shiftId,
+        'driverId': driverId,
+        'passengers': passengers,
+        'quota': quota,
+        'quotaCompletion': completion,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+    await batch.commit();
   }
 
   Future<void> startShift({
@@ -474,7 +494,18 @@ class FirebaseBackend {
     });
   }
 
-  Future<String?> dispatchNext() async {
+  /// Dispatches the next driver in one transaction, so two phones pressing
+  /// at the same time cannot give the same turn twice.
+  ///
+  /// [expectedDriverId] is who this phone showed as "Next". If the decision
+  /// has changed by the time the transaction runs (another phone dispatched
+  /// first), nothing happens and null is returned.
+  ///
+  /// The Flutter SDK cannot run a query inside a transaction, so the queue
+  /// documents are listed first and then each one is re-read inside the
+  /// transaction; a document deleted in between simply drops out. Needs a
+  /// connection.
+  Future<String?> dispatchNext({String? expectedDriverId}) async {
     final firestore = _requireFirestore();
     final queue =
         firestore.collection('terminals').doc(terminalId).collection('queue');
@@ -483,28 +514,37 @@ class FirebaseBackend {
         .get(const GetOptions(source: Source.server));
     final refs = snapshot.docs.map((doc) => doc.reference).toList();
     return firestore.runTransaction<String?>((txn) async {
-      final current =
-          await Future.wait(refs.map((ref) => txn.get(ref)).toList());
-      final entries = current.where((doc) => doc.exists).map((doc) {
-        final data = doc.data() ?? <String, dynamic>{};
+      final docs = await Future.wait(refs.map((ref) => txn.get(ref)));
+      final live = docs.where((doc) => doc.exists).toList();
+      // Live totals come from the driver documents (they carry the newest
+      // passenger count and quota); the queue entry is the fallback.
+      final driverDocs = await Future.wait(
+        live.map((doc) => txn.get(firestore.collection('drivers').doc(doc.id))),
+      );
+      final entries = <QueueEntry>[];
+      for (var i = 0; i < live.length; i++) {
+        final data = live[i].data() ?? <String, dynamic>{};
+        final driver = driverDocs[i].data() ?? <String, dynamic>{};
         final arrived = data['arrivedAt'] as Timestamp?;
-        return QueueEntry(
-          id: doc.id,
-          name: (data['name'] as String?) ?? doc.id,
+        entries.add(QueueEntry(
+          id: live[i].id,
+          name: (data['name'] as String?) ?? live[i].id,
           bodyNo: (data['bodyNumber'] as String?) ?? 'N/A',
-          passengers: data['passengers'] as int? ?? 0,
+          passengers:
+              (driver['passengers'] ?? data['passengers'] ?? 0) as int,
           skips: data['skips'] as int? ?? 0,
-          quota: data['quota'] as int? ?? 0,
-          quotaCompletion: (data['quotaCompletion'] as num?)?.toDouble() ?? 0,
+          quota: (driver['dailyQuota'] ?? data['quota'] ?? 0) as int,
           arrivedAt: arrived?.toDate(),
           eligible: data['eligible'] as bool? ?? true,
-        );
-      }).toList();
+        ));
+      }
       final next = pickNext(entries);
       if (next == null) return null;
-      final index = entries.indexWhere((entry) => entry.id == next.id);
-      for (var i = 0; i < index; i++) {
-        txn.update(queue.doc(entries[i].id), {
+      if (expectedDriverId != null && next.id != expectedDriverId) {
+        return null;
+      }
+      for (final id in skippedWhenLeaving(entries, next.id)) {
+        txn.update(queue.doc(id), {
           'skips': FieldValue.increment(1),
           'updatedAt': FieldValue.serverTimestamp(),
         });

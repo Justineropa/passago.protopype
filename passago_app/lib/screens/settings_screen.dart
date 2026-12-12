@@ -368,6 +368,13 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       PgButton(
+                        label: 'Dispatch next driver (demo)',
+                        outlined: true,
+                        height: 48,
+                        onPressed: () => _dispatchNextDemo(context, state),
+                      ),
+                      const SizedBox(height: 8),
+                      PgButton(
                         label: 'Reset demo queue',
                         outlined: true,
                         height: 48,
@@ -540,6 +547,25 @@ class SettingsScreen extends StatelessWidget {
       if (context.mounted) {
         showInfoSnack(context, 'Could not load dummy drivers: $error');
       }
+    }
+  }
+
+  Future<void> _dispatchNextDemo(
+    BuildContext context,
+    AppState state,
+  ) async {
+    try {
+      final name = await state.dispatchNextDemo();
+      if (!context.mounted) return;
+      showInfoSnack(
+        context,
+        name == null
+            ? 'Nobody to dispatch (or another phone already did).'
+            : 'Dispatched $name.',
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      showInfoSnack(context, 'Could not dispatch: $error');
     }
   }
 

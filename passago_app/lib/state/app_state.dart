@@ -155,10 +155,13 @@ class AppState extends ChangeNotifier {
               id: entry.id,
               name: entry.name,
               bodyNo: entry.bodyNo,
-              passengers: entry.passengers,
+              passengers:
+                  entry.id == _driverId ? shiftPassengers : entry.passengers,
               skips: entry.skips,
               isMe: entry.id == _driverId,
-              quota: entry.quota,
+              // This phone's own numbers are the newest (the quota may have
+              // been raised after joining).
+              quota: entry.id == _driverId ? quota : entry.quota,
               quotaCompletion: entry.quotaCompletion,
               arrivedAt: entry.arrivedAt,
               eligible: entry.eligible,
@@ -802,6 +805,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Demo tool: dispatches whoever is "Next" right now, for every phone at the
+  /// terminal. Runs as one Firestore transaction and only if the decision this
+  /// phone shows is still current. Returns the dispatched driver's name, or
+  /// null if nobody could be dispatched (empty line, or another phone got
+  /// there first).
+  Future<String?> dispatchNextDemo() async {
+    final backend = _firebaseBackend;
+    final next = nextInLine;
+    if (backend == null || next == null) return null;
+    final id = await backend.dispatchNext(expectedDriverId: next.id);
+    if (id == null) return null;
+    return _line
+            .where((entry) => entry.id == id)
+            .map((entry) => entry.name)
+            .firstOrNull ??
+        id;
+  }
+
   /// Break on or off. Starting a break removes the driver from the queue.
   void setBreak(bool onBreak) {
     if (!shiftActive || phase == DriverPhase.onTrip) return;
@@ -868,9 +889,12 @@ class AppState extends ChangeNotifier {
           ? TripOrigin.terminal
           : TripOrigin.street;
       if (phase == DriverPhase.inQueue) {
+        // Drivers in the dispatch window who stood ahead are skipped once.
+        final skippedIds = skippedWhenLeaving(_line, _myId);
         dispatch(_line, _myId);
-        unawaited(
-            _firebaseBackend?.leaveQueue(_myId).catchError((Object error) {
+        unawaited(_firebaseBackend
+            ?.departForTrip(_myId, skippedIds)
+            .catchError((Object error) {
           dataPersistenceError = 'Could not synchronize trip departure: $error';
           if (!_disposed) notifyListeners();
         }));
