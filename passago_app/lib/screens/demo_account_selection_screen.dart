@@ -17,6 +17,7 @@ class _DemoAccountSelectionScreenState
     extends State<DemoAccountSelectionScreen> {
   String? _selectingAccountId;
   String? _error;
+  bool _retryingFirebase = false;
 
   Future<void> _select(DemoAccount account) async {
     setState(() {
@@ -33,6 +34,20 @@ class _DemoAccountSelectionScreenState
       }
     } finally {
       if (mounted) setState(() => _selectingAccountId = null);
+    }
+  }
+
+  Future<void> _retryFirebase() async {
+    setState(() {
+      _retryingFirebase = true;
+      _error = null;
+    });
+    try {
+      await AppScope.of(context).retryFirebaseConnection();
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Firebase retry failed: $error');
+    } finally {
+      if (mounted) setState(() => _retryingFirebase = false);
     }
   }
 
@@ -66,8 +81,8 @@ class _DemoAccountSelectionScreenState
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Demonstration accounts are synchronized through Firebase. '
-                  'No password or phone sign-in is needed.',
+                  'Select a demonstration account. No password or phone '
+                  'sign-in is needed.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -75,6 +90,68 @@ class _DemoAccountSelectionScreenState
                     color: context.pg.body,
                   ),
                 ),
+                if (state.firebaseInitializationError != null) ...[
+                  const SizedBox(height: 12),
+                  PgPanel(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Firebase is not connected',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: context.pg.dangerText,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          state.firebaseInitializationError!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.pg.body,
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed:
+                                _retryingFirebase ? null : _retryFirebase,
+                            child: _retryingFirebase
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Retry Firebase'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else if (state.firebaseConfigured) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.cloud_done_outlined,
+                        size: 16,
+                        color: context.pg.successText,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Firebase connected',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.pg.successText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 16),
                 PgPanel(
                   padding: const EdgeInsets.all(12),
