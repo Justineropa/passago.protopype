@@ -134,6 +134,7 @@ class FirebaseBackend {
     required String name,
     required String bodyNumber,
     required int dailyQuota,
+    int passengers = 0,
   }) async {
     final firestore = _requireFirestore();
     final suffix =
@@ -144,8 +145,8 @@ class FirebaseBackend {
       'name': name.trim(),
       'bodyNumber': bodyNumber.trim(),
       'dailyQuota': dailyQuota,
-      'passengers': 0,
-      'quotaCompletion': 0.0,
+      'passengers': passengers,
+      'quotaCompletion': dailyQuota <= 0 ? 0.0 : passengers / dailyQuota,
       'shiftStatus': 'idle',
       'queueStatus': 'idle',
       'isDemo': true,

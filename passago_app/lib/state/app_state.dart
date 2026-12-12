@@ -1263,21 +1263,39 @@ class AppState extends ChangeNotifier {
     if (service is SimulatedButtonService) service.dropConnection();
   }
 
+  /// Demo tool: creates a dummy driver. With [passengers] it starts with that
+  /// many passengers served; with [joinTerminalQueue] it is also placed at
+  /// the end of the shared queue, so the queue rules can be tried without a
+  /// second phone.
   Future<DemoAccount> addDummyDriver({
     required String name,
     required String bodyNumber,
     required int dailyQuota,
+    int passengers = 0,
+    bool joinTerminalQueue = false,
   }) async {
     final backend = _firebaseBackend;
     if (backend == null || !backend.isReady) {
       throw StateError(
           'Firebase is not configured. No dummy account was added.');
     }
-    return backend.addDummyDriver(
+    final account = await backend.addDummyDriver(
       name: name,
       bodyNumber: bodyNumber,
       dailyQuota: dailyQuota,
+      passengers: passengers,
     );
+    if (joinTerminalQueue) {
+      await backend.joinQueue(
+        driverId: account.id,
+        name: account.displayName,
+        bodyNumber: account.bodyNumber,
+        quota: dailyQuota,
+        passengers: passengers,
+        activeShiftId: null,
+      );
+    }
+    return account;
   }
 
   Future<List<DemoAccount>> getDummyDrivers() async {

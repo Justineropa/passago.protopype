@@ -412,9 +412,12 @@ class SettingsScreen extends StatelessWidget {
     final bodyController = TextEditingController(
         text: 'TEST-${DateTime.now().millisecondsSinceEpoch % 1000}');
     final quotaController = TextEditingController(text: '10');
+    final passengersController = TextEditingController(text: '0');
+    var joinQueue = true;
     final result = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
         title: const Text('Add Dummy Driver'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -432,6 +435,18 @@ class SettingsScreen extends StatelessWidget {
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Daily quota'),
             ),
+            TextField(
+              controller: passengersController,
+              keyboardType: TextInputType.number,
+              decoration:
+                  const InputDecoration(labelText: 'Passengers served so far'),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Join the terminal queue now'),
+              value: joinQueue,
+              onChanged: (value) => setDialogState(() => joinQueue = value),
+            ),
           ],
         ),
         actions: [
@@ -444,13 +459,15 @@ class SettingsScreen extends StatelessWidget {
             child: const Text('Add'),
           ),
         ],
+        ),
       ),
     );
     if (result != true) return;
     final name = nameController.text.trim();
     final bodyNumber = bodyController.text.trim();
     final quota = int.tryParse(quotaController.text.trim()) ?? 10;
-    if (name.isEmpty || bodyNumber.isEmpty || quota < 1) {
+    final served = int.tryParse(passengersController.text.trim()) ?? 0;
+    if (name.isEmpty || bodyNumber.isEmpty || quota < 1 || served < 0) {
       if (context.mounted) {
         showInfoSnack(context, 'Enter a name, body number, and valid quota.');
       }
@@ -461,6 +478,8 @@ class SettingsScreen extends StatelessWidget {
         name: name,
         bodyNumber: bodyNumber,
         dailyQuota: quota,
+        passengers: served,
+        joinTerminalQueue: joinQueue,
       );
       if (context.mounted) {
         showInfoSnack(context, 'Dummy driver added.');

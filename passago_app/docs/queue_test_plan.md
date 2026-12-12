@@ -9,7 +9,7 @@ here; do these before the presentation.
 
 | # | Scenario | Steps | Expect |
 |---|----------|-------|--------|
-| 1 | Joins | Add 4 dummy drivers (Settings), join with 2 phones | Both phones show the same order |
+| 1 | Joins | Settings → Add Dummy Driver (set passengers + quota, "Join the terminal queue now" on) x4; also join with a real phone | Both phones show the same order |
 | 2 | Quota priority | Spec example: 8/20, 5/15, 6/15 | D2 shows as Next |
 | 3 | Max skips | Keep a high-completion driver first while others leave | Never shows more than 2 skips; goes next at 2 |
 | 4 | Quota reached | Driver hits quota | Not Next, not counted in window |
